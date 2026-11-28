@@ -15,7 +15,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 
 const repo = path.resolve(__dirname, '..'), site = path.join(repo, '_site');
-const SCENES = ['swell', 'boat', 'light', 'tempest'];
+const SCENES = ['swell', 'boat', 'squall', 'light', 'tempest'];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
 
 if (!fs.existsSync(path.join(site, 'index.html'))) { console.error('No _site/ found. Run `bundle exec jekyll build` first.'); process.exit(1); }

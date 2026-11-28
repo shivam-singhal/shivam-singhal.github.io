@@ -111,13 +111,20 @@ p {
     font: inherit;
     background: none;
     border: 0;
-    padding: 0;
+    padding: 4px 0; /* at least 24px tall to tap */
+    min-height: 24px;
     color: var(--link-color);
     text-decoration: underline;
     cursor: pointer;
 }
 .scene-nav button:hover { color: var(--hover-color); }
 .scene-nav button[aria-pressed="true"] { color: #000; text-decoration: none; cursor: default; }
+.scene-nav .pause { margin-left: 6px; }
+
+/* keyboard focus is always visible */
+.scene-nav button:focus-visible,
+.intro a:focus-visible,
+.scene-flow a:focus-visible { outline: 2px solid var(--link-color); outline-offset: 3px; border-radius: 1px; }
 
 /* ---- Full page: the scene fills the screen, text and switcher sit on it ---- */
 html.scene-full, html.scene-full body { height: 100%; }
@@ -162,7 +169,10 @@ html.scene-full body {
     pointer-events: none;
 }
 .scene-full .scene-nav .group { pointer-events: auto; }
-.scene-full .scene-nav button { color: #aebfc3; }
+.scene-full .scene-nav button { color: #c3d1d4; }
+.scene-full .scene-nav button:focus-visible,
+.scene-full .intro a:focus-visible,
+.scene-flow a:focus-visible { outline-color: #fff; }
 .scene-full .scene-nav button:hover { color: #fff; }
 .scene-full .scene-nav button[aria-pressed="true"] { color: #fff; }
 @media (max-width: 600px) {

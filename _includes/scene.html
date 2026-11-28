@@ -11,6 +11,6 @@
 </div>
 <script>
   // Returning visitors: show the still of the scene they picked last time.
-  try { var s = localStorage.getItem('scene'); if (/^(boat|light|tempest)$/.test(s)) document.querySelector('#scene .scene-still').src = '/assets/scenes/' + s + '.png'; } catch (e) {}
+  try { var s = localStorage.getItem('scene'); if (/^(boat|squall|light|tempest)$/.test(s)) document.querySelector('#scene .scene-still').src = '/assets/scenes/' + s + '.png'; } catch (e) {}
 </script>
 <script src="/assets/scenes/scenes.js" defer></script>

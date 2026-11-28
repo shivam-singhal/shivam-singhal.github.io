@@ -60,14 +60,22 @@
     for (const l of p.links) out = out.replace(new RegExp('(^|[^\\w>])(' + l.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\w<])'), (m, pre, w) => `${pre}<a href="${esc(l.href)}">${w}</a>`);
     return out;
   }
-  const showIntro = v => intro && intro.classList.toggle('sr-only', !v);
+  // Hide the plain text when a scene shows the words itself. Its links leave the tab
+  // order (they'd be focusable but invisible), and when the scene's words are real,
+  // selectable text (the boats), screen readers skip the copy so nothing is read twice.
+  function showIntro(v, hideFromAT) {
+    if (!intro) return;
+    intro.classList.toggle('sr-only', !v);
+    if (v || !hideFromAT) intro.removeAttribute('aria-hidden'); else intro.setAttribute('aria-hidden', 'true');
+    intro.querySelectorAll('a').forEach(a => (v ? a.removeAttribute('tabindex') : a.setAttribute('tabindex', '-1')));
+  }
 
   // ---------- stage: an inner box exactly W*S x H*S holding both canvases and the text layers ----------
   const still = root.querySelector('.scene-still');
   const inner = document.createElement('div'); inner.className = 'scene-inner';
   const pix = document.createElement('canvas'); pix.className = 'scene-pixels';
   const chr = document.createElement('canvas'); chr.className = 'scene-chars'; chr.hidden = true;
-  const flow = document.createElement('div'); flow.className = 'scene-flow'; flow.setAttribute('aria-hidden', 'true');
+  const flow = document.createElement('div'); flow.className = 'scene-flow';
   const hot = document.createElement('div'); hot.className = 'scene-hot';
   inner.append(pix, chr, flow, hot);
   root.append(inner);
@@ -151,24 +159,51 @@
     };
   }
 
-  // ---------- 2 · THE LITTLE BOAT ----------
-  function makeBoat() {
-    const HZ = Math.round(H * 0.44), BASE = H * 2 / 3, BX = Math.round(W * 0.49), DRIFT = W * 0.26;
-    const SKY = ['#0b1124', '#111932', '#1a2642', '#263551', '#38485e', '#56636c', '#7a8172'].map(rgb);
-    const FAR = ['#14243a', '#1b3046', '#243d52', '#304d60', '#426171'].map(rgb);
-    const SEA = ['#050d18', '#0a1726', '#102336', '#173146', '#214359', '#2f586d', '#447384'].map(rgb);
-    const FOAM = rgb('#bdd5d4'), CREST = rgb('#78a0a8'), STAR = rgb('#dfe7ee'), STARD = rgb('#5d7590');
+  // ---------- 2 · BOATS: the little boat, and the squall (the same boat in tempest weather) ----------
+  function makeBoatScene(kind) {
+    const storm = kind === 'squall';
+    // Tall screens: a higher horizon, a taller swell so the boat travels up and
+    // down through the screen, less side-to-side drift, and a near swell along the bottom.
+    const portrait = H > W * 1.25, near = storm || portrait;
+    const HZ = Math.round(H * (portrait ? 0.5 : 0.44)), BASE = H * (portrait ? 0.6 : 2 / 3);
+    const AMP = portrait ? clamp(H / 150, 1, 1.8) : 1;
+    const A1 = (storm ? 13 : 11) * AMP, A2 = (storm ? 4.5 : 3.5) * AMP, A3 = (storm ? 1.8 : 1.2) * AMP;
+    const STOKES = storm ? 0.32 : 0;           // sharper crests, flatter troughs
+    const DIR = storm ? -1 : 1, SPEED = storm ? 0.95 : 0.8; // the storm's waves come at the bow
+    const BX = Math.round(W * 0.49), DRIFT = W * (portrait ? 0.18 : 0.26);
+    const pal = storm ? {
+      sky: ['#0e1213', '#141a1b', '#1b2224', '#232b2d', '#2e3739', '#3d4748', '#525c5a', '#6f7973', '#949b90'],
+      far: ['#121917', '#18211e', '#1f2a26', '#28342f', '#34413a'],
+      sea: ['#090f0e', '#0e1714', '#15201c', '#1d2a25', '#26352f', '#33443b', '#45574c'],
+      foam: '#c3c9bb', crest: '#6f7f74', sail: '#d6cfb8', sails: '#a49d87',
+    } : {
+      sky: ['#0b1124', '#111932', '#1a2642', '#263551', '#38485e', '#56636c', '#646b60'], // glow kept dim enough for 4.5:1 text
+      far: ['#14243a', '#1b3046', '#243d52', '#304d60', '#426171'],
+      sea: ['#050d18', '#0a1726', '#102336', '#173146', '#214359', '#2f586d', '#447384'],
+      foam: '#bdd5d4', crest: '#78a0a8', sail: '#e6ddc4', sails: '#b1a990',
+    };
+    const SKY = pal.sky.map(rgb), FAR = pal.far.map(rgb), SEA = pal.sea.map(rgb);
+    const FOAM = rgb(pal.foam), CREST = rgb(pal.crest), SAIL = rgb(pal.sail), SAILS = rgb(pal.sails);
+    const FOAMS = ['#9aa497', '#c3c9bb', '#e6e8dc'].map(rgb), RAIN = rgb('#56605d'), RAIN2 = rgb('#737d78'), BOLT = rgb('#e8ecdf');
+    const STAR = rgb('#dfe7ee'), STARD = rgb('#5d7590'), GULL = rgb('#d9dccf'), GULLD = rgb('#8d9389');
     const HULL = rgb('#4f3224'), HULLD = rgb('#2e1c14'), TRIM = rgb('#cdb68b'), MAST = rgb('#2a1c15');
-    const SAIL = rgb('#e6ddc4'), SAILS = rgb('#b1a990'), STAY = rgb('#56483c'), CABIN = rgb('#6d4c37');
-    const WIN = rgb('#ffcf6a'), LAMP = rgb('#fff1c4'), WARM = rgb('#c99a50'), WARM2 = rgb('#7f6a4c');
-    const T0 = 14.24;
-    const surf = (x, t) => BASE + 11 * Math.sin(x * 0.03 - t * 0.8) + 3.5 * Math.sin(x * 0.09 + t * 1.4 + 1) + 1.2 * Math.sin(x * 0.27 - t * 2.3);
-    const r = mulberry32(5);
-    const stars = Array.from({ length: starCount(40) }, () => ({ x: (r() * W) | 0, y: (r() * H * 0.267) | 0, p: r() * 6.283, s: 0.5 + r() * 1.8, b: r() }));
+    const STAY = rgb('#56483c'), CABIN = rgb('#6d4c37'), WIN = rgb('#ffcf6a'), LAMP = rgb('#fff1c4'), WARM = rgb('#c99a50'), WARM2 = rgb('#7f6a4c');
+    const theta = (x, t) => x * 0.03 - DIR * t * SPEED;
+    const surf = (x, t) => { const th = theta(x, t); return BASE + A1 * (Math.sin(th) + STOKES * Math.cos(2 * th)) + A2 * Math.sin(x * 0.09 - DIR * t * 1.4 + 1) + A3 * Math.sin(x * 0.27 - DIR * t * 2.3); };
+    const nearSurf = (x, t) => H * 0.885 + (storm ? 6 : 4) * AMP * (Math.sin(x * 0.045 - DIR * t * 1.25 + 2) + 0.4 * Math.sin(x * 0.13 - DIR * t * 2 + 1));
+    const CREST_TOP = BASE - A1 * (1 + STOKES) - A2 - A3; // how high the swell ever reaches
+    // the still frame catches the boat on a crest: solve for when one passes under it
+    let T0 = 10; for (let k = -6; k < 12; k++) { const t = (BX * 0.03 + Math.PI / 2 - 2 * Math.PI * k) / (DIR * SPEED); if (t >= 10) { T0 = t; break; } }
+    const r = mulberry32(storm ? 9 : 5);
+    const stars = storm ? [] : Array.from({ length: starCount(40) }, () => ({ x: (r() * W) | 0, y: (r() * H * 0.267) | 0, p: r() * 6.283, s: 0.5 + r() * 1.8, b: r() }));
+    const gulls = storm ? Array.from({ length: 3 }, (_, i) => { const q = mulberry32(300 + i); return { cx: W * (0.15 + q() * 0.7), cy: HZ * (0.3 + q() * 0.5), ax: 8 + q() * 16, ay: 2 + q() * 4, w: 0.3 + q() * 0.3, p: q() * 6.283 }; }) : [];
+    const fbm = (x, y) => vnoise(x, y, 7) * 0.5 + vnoise(x * 2.03, y * 2.03, 8) * 0.25 + vnoise(x * 4.1, y * 4.1, 9) * 0.15 + vnoise(x * 8.3, y * 8.3, 10) * 0.1;
+    const BOLT_EVERY = 11, boltAt = k => k * BOLT_EVERY + hash(k, 0, 51) * 5 + 3;
     const ext0 = new Int16Array(H), ext1 = new Int16Array(H); // the boat's left/right edge on each pixel row
     const charSkip = new Uint8Array(COLS * ROWS);
-    let bx, tx;
-    const reset = () => { bx = BX; tx = null; };
+    let bx, tx, hold = false, holdFocus = false, spray = [], lastT = T0;
+    let col = { l: 0, r: 0 }, textRect = null;           // last laid-out text column and block, in CSS px
+    const reset = () => { bx = BX; tx = null; spray = []; lastT = T0; };
     reset();
 
     function sprite(lx, ly) {
@@ -183,15 +218,59 @@
       if (ly >= -3 && ly <= 1) { const hw = [11, 10, 9, 8, 6][ly + 3]; if (lx >= -hw + (ly >= 0 ? 1 : 0) && lx <= hw) return ly === -3 ? TRIM : ly >= 0 ? HULLD : HULL; }
       return 0;
     }
+    function flashAt(t) { // lightning: two quick pulses, then a fade; at most two flashes in any second
+      if (!storm) return { env: 0, dt: 9, k: 0 };
+      const k = Math.floor((t - 3) / BOLT_EVERY), dt = t - boltAt(k);
+      if (dt < 0 || dt > 0.6) return { env: 0, dt: 9, k };
+      return { env: dt < 0.07 ? 1 : dt < 0.16 ? 0.15 : dt < 0.24 ? 0.75 : Math.max(0, 1 - (dt - 0.24) / 0.36) * 0.4, dt, k };
+    }
 
     function render(t) {
-      bx += ((tx != null ? tx : BX + DRIFT * Math.sin((t - T0) * 0.16)) - bx) * 0.015;
-      for (let y = 0; y < HZ; y++) { const v = 0.05 + 0.95 * Math.pow(y / HZ, 1.6); for (let x = 0; x < W; x++) buf[y * W + x] = ramp(SKY, v, x, y); }
-      for (const s of stars) { const tw = 0.5 + 0.5 * Math.sin(t * s.s + s.p); if (tw > 0.6) buf[s.y * W + s.x] = s.b > 0.6 && tw > 0.85 ? STAR : STARD; }
+      const dt = clamp(t - lastT, 0, 0.1); lastT = t;
+      // while the visitor reaches for the text, the boat gives way instead of pushing it
+      let target = tx != null ? tx : BX + DRIFT * Math.sin((t - T0) * 0.16);
+      if ((hold || holdFocus) && textRect) {
+        const l = col.l / S - 16, rr = col.r / S + 16;
+        if (bx > l - 12 && bx < rr + 12) { const away = bx - l < rr - bx ? l - 12 : rr + 12; if (away >= 24 && away <= W - 24) target = away; else target = bx; }
+      }
+      bx += (target - bx) * 0.015;
+      const fl = flashAt(t);
+      // sky
+      if (storm) {
+        const gx0 = W * 0.82, gy0 = HZ * 0.9, gr = Math.max(W * 0.45, HZ * 1.1);
+        for (let y = 0; y < HZ; y++) {
+          const dark = 1 - y / HZ;
+          for (let x = 0; x < W; x++) {
+            const dx = (x - gx0) / 1.7, dy = y - gy0, d = Math.sqrt(dx * dx + dy * dy), glow = d < gr ? Math.pow(1 - d / gr, 1.8) : 0;
+            const cloud = fbm(x * 0.03 - t * 0.12, y * 0.07 + t * 0.012);
+            buf[y * W + x] = ramp(SKY, 0.1 + 0.45 * glow + (cloud - 0.5) * 0.55 - 0.14 * dark + fl.env * 0.32, x, y);
+          }
+        }
+        if (fl.dt < 0.22) { // the bolt, away from the middle where the text sits
+          const k = fl.k, side = hash(k, 1, 52) > 0.5;
+          let x = Math.round(W * (side ? 0.72 + hash(k, 2, 52) * 0.22 : 0.06 + hash(k, 2, 52) * 0.2));
+          for (let y = Math.round(HZ * 0.1); y < HZ; y++) {
+            if (y % 2 === 0) x += Math.round((hash(k, y, 53) - 0.5) * 4);
+            if (x >= 0 && x < W) buf[y * W + x] = BOLT;
+            if (y === Math.round(HZ * 0.5)) for (let j = 1; j < 10; j++) { const bxj = x + j, byj = y + j; if (bxj < W && byj < HZ) buf[byj * W + bxj] = BOLT; }
+          }
+        }
+      } else {
+        for (let y = 0; y < HZ; y++) { const v = 0.05 + 0.95 * Math.pow(y / HZ, 1.6); for (let x = 0; x < W; x++) buf[y * W + x] = ramp(SKY, v, x, y); }
+        for (const s of stars) { const tw = 0.5 + 0.5 * Math.sin(t * s.s + s.p); if (tw > 0.6) buf[s.y * W + s.x] = s.b > 0.6 && tw > 0.85 ? STAR : STARD; }
+      }
+      for (const g of gulls) {
+        const gx = Math.round(g.cx + g.ax * Math.sin(g.w * t + g.p)), gy = Math.round(g.cy + g.ay * Math.sin(2.3 * g.w * t + g.p));
+        const tip = (Math.floor(t * 6 + g.p * 3) & 1) ? 1 : -1;
+        for (const [ddx, ddy, c] of [[-2, tip, GULLD], [-1, 0, GULL], [0, 0, GULL], [1, 0, GULL], [2, tip, GULLD]]) { const x = gx + ddx, y = gy + ddy; if (x >= 0 && x < W && y >= 0 && y < H) buf[y * W + x] = c; }
+      }
+      // the far sea
       for (let y = HZ; y < H; y++) for (let x = 0; x < W; x++) {
         let v = 0.78 - (y - HZ) / 40 * 0.6;
         if (Math.sin(x * 0.45 + y * 2.7 + t * 1.6) + Math.sin(x * 0.13 - t * 0.7) > 1.55) v += 0.25;
-        buf[y * W + x] = ramp(FAR, v, x, y);
+        let c = ramp(FAR, v + fl.env * 0.15, x, y);
+        if (storm && hash(x, y, Math.floor(t * 3)) > 0.985) c = FOAMS[0]; // distant whitecaps
+        buf[y * W + x] = c;
       }
       // the boat, sampled through an inverse rotation so a tilted sprite has no holes
       ext0.fill(9999); ext1.fill(-1);
@@ -210,10 +289,22 @@
         for (let y = Math.max(y0, 0); y < H; y++) {
           let v = 0.9 - Math.min(1, (y - s) / 42) * 0.85;
           if (Math.sin(x * 0.21 + y * 0.8 - t * 1.1) + Math.sin(x * 0.07 - y * 0.3 + t * 0.5) > 1.6) v += 0.12;
-          let c = ramp(SEA, v, x, y);
-          if (y === y0) c = s < BASE - 4 && Math.abs(ds) < 0.5 ? FOAM : CREST;
-          else if (y === y0 + 1 && s < BASE - 7 && bay(x, y) > 0.5) c = FOAM;
+          let c = ramp(SEA, v + fl.env * 0.12, x, y);
+          if (y === y0) c = s < BASE - 4 * AMP && Math.abs(ds) < 0.5 ? FOAM : CREST;
+          else if (y === y0 + 1 && s < BASE - 7 * AMP && bay(x, y) > 0.5) c = FOAM;
+          else if (storm && y < y0 + 4 && s < BASE - 6 * AMP && hash(x, y, Math.floor(t * 8)) > 0.55) c = FOAMS[y - y0 < 2 ? 2 : 1]; // breaking crests
           buf[y * W + x] = c;
+        }
+      }
+      if (near) { // a nearer, faster swell rolling along the bottom edge
+        for (let x = 0; x < W; x++) {
+          const s = nearSurf(x, t), y0 = Math.ceil(s), ds = nearSurf(x + 1, t) - nearSurf(x - 1, t);
+          for (let y = Math.max(y0, 0); y < H; y++) {
+            let c = ramp(SEA, 0.55 - Math.min(1, (y - s) / 30) * 0.5, x, y);
+            if (y === y0) c = Math.abs(ds) < 0.6 && s < H * 0.885 - 2 ? FOAM : CREST;
+            else if (storm && y < y0 + 3 && hash(x, y, Math.floor(t * 8) + 5) > 0.6) c = FOAMS[1];
+            buf[y * W + x] = c;
+          }
         }
       }
       const ft = Math.floor(t * 8);
@@ -221,6 +312,26 @@
         if (hash(k, ft, 3) < 0.35) continue;
         const x = Math.round(bx - 5 + (hash(k, ft, 9) - 0.5) * 9), y = Math.round(surf(x, t) + 2 + k * 1.4);
         if (x >= 0 && x < W && y < H) buf[y * W + x] = k < 3 ? WARM : WARM2;
+      }
+      if (storm) {
+        // spray thrown up when the bow drives down into a wave
+        if (dt > 0) {
+          const n = clamp((-ang - 0.06) * 600, 0, 80) * dt + (hash(ft, 1, 61) < 0.1 ? 1 : 0);
+          for (let i = 0; i < n; i++) {
+            const q = Math.random(), bxw = bx + 10 * cs + 3 * sn, byw = by + 10 * sn - 3 * cs;
+            spray.push({ x: bxw + (q - 0.5) * 4, y: byw, vx: 6 + Math.random() * 16, vy: -(14 + Math.random() * 22), age: 0, life: 0.6 + Math.random() * 0.5 });
+          }
+          spray = spray.filter(p => (p.age += dt) < p.life);
+          for (const p of spray) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 42 * dt; }
+        }
+        for (const p of spray) { const x = Math.round(p.x), y = Math.round(p.y); if (x >= 0 && x < W && y >= 0 && y < H) buf[y * W + x] = FOAMS[p.age / p.life < 0.4 ? 2 : 1]; }
+        // slanting rain
+        const drops = Math.round(W * H / 170);
+        for (let i = 0; i < drops; i++) {
+          const v = 95 + hash(i, 3, 71) * 55;
+          const y = ((hash(i, 2, 71) * H + t * v) % H + H) % H, x = ((hash(i, 1, 71) * W + t * v * 0.32) % W + W) % W;
+          for (let k = 0; k < 3; k++) { const px = Math.round(x - k * 0.32), py = Math.round(y - k); if (px >= 0 && px < W && py >= 0 && py < H) buf[py * W + px] = k ? RAIN : RAIN2; }
+        }
       }
       layoutText();
     }
@@ -232,8 +343,9 @@
       if (!prepCache[px]) prepCache[px] = PARAS.map(p => PT.prepareWithSegments(p.text, `${p.italic ? 'italic ' : ''}${px}px ${FONT}`));
       return prepCache[px];
     }
-    function layoutText() {
+    function layoutText(force) {
       if (!PT) return;
+      if ((hold || holdFocus) && lastKey && !force) return; // keep the words still while they're being pointed at or focused
       const sw = W * S, sh = H * S;
       const vw = Math.min(sw, wrap.clientWidth || sw);     // the visible width (full page crops a few pixels)
       const small = vw < 520, px = small ? 15 : 17, lh = Math.round(px * 1.45), gap = Math.round(lh * 0.4);
@@ -241,7 +353,7 @@
       const L = Math.round((sw - colW) / 2), R = L + colW, pad = Math.round(px * 0.8);
       // Sit the text just above where the sail reaches on a crest, so the sail
       // pushes into its last lines each time the boat rides up.
-      const crestTop = (BASE - 14.7 - 35) * S;
+      const crestTop = (CREST_TOP - 35) * S;
       if (!textH) textH = lh * 4.5;
       let y = Math.round(clamp(crestTop + lh * 2.8 - textH, sh * 0.07, sh * 0.6));
       const y0 = y, prep = prepFor(px), out = [];
@@ -264,6 +376,8 @@
       }
       if (!out.length) return;
       textH = 0.8 * textH + 0.2 * (y - y0); // smoothed, so the block doesn't jump as lines rewrap
+      col = { l: L, r: R };
+      textRect = { l: Math.min(...out.map(o => o.x)), r: Math.max(...out.map(o => o.x + o.w)), t: y0, b: y };
       // in character mode, clear the cells behind each line so the words stay readable
       charSkip.fill(0);
       const cwPx = sw / COLS, chPx = sh / ROWS;
@@ -280,19 +394,28 @@
         return `<span class="ln${p.italic ? ' it' : ''}" style="left:${o.x}px;top:${o.y}px;font-size:${px}px;line-height:${lh}px">${linkify(p, o.text)}</span>`;
       }).join('');
     }
+    const onFocusIn = () => { holdFocus = true; }, onFocusOut = () => { holdFocus = false; };
     const api = {
-      T0, render, reset, ink: '#04080f', charGain: 1.5, charFloor: 0.07,
+      T0, render, reset, ink: storm ? '#070a0a' : '#04080f', charGain: storm ? 2.0 : 1.5, charFloor: storm ? 0.05 : 0.07,
       get charSkip() { return PT ? charSkip : null; },
-      point(x) { tx = clamp(x, 24, W - 24); }, leave() { tx = null; },
-      relayout() { lastKey = ''; textH = 0; layoutText(); },
+      point(x, y) {
+        // pointing at the words holds them still; pointing anywhere else steers the boat
+        const px = x * S, py = y * S;
+        hold = !!textRect && px > textRect.l - 24 && px < textRect.r + 24 && py > textRect.t - 16 && py < textRect.b + 16;
+        if (!hold) tx = clamp(x, 24, W - 24);
+      },
+      leave() { tx = null; hold = false; },
+      relayout() { lastKey = ''; textH = 0; layoutText(true); },
       // Until Pretext is ready (or if it fails) the text stays where it is on the page.
       activate() {
-        if (PT) { showIntro(false); lastKey = ''; return; }
+        flow.addEventListener('focusin', onFocusIn); flow.addEventListener('focusout', onFocusOut);
+        const ready = () => { showIntro(false, true); lastKey = ''; layoutText(true); };
+        if (PT) { ready(); return; }
         showIntro(true);
         loading = loading || import('/assets/vendor/pretext/layout.js').then(m => { PT = m; }, e => { console.warn('Pretext did not load; the text stays as it is.', e); });
-        return loading.then(() => { if (PT && active === api) { showIntro(false); lastKey = ''; layoutText(); } });
+        return loading.then(() => { if (PT && active === api) ready(); });
       },
-      deactivate() { flow.innerHTML = ''; lastKey = ''; },
+      deactivate() { flow.innerHTML = ''; lastKey = ''; hold = holdFocus = false; flow.removeEventListener('focusin', onFocusIn); flow.removeEventListener('focusout', onFocusOut); },
     };
     return api;
   }
@@ -639,15 +762,17 @@
   // ---------- switching, sizing, animation loop ----------
   const DEFS = [
     { id: 'swell', label: 'night swell', make: makeSwell, alt: 'A moonlit sea with waves rolling toward the viewer.' },
-    { id: 'boat', label: 'little boat', make: makeBoat, alt: 'A small sailboat riding a long swell at dusk.' },
+    { id: 'boat', label: 'little boat', make: () => makeBoatScene('boat'), portraitDensity: 100, alt: 'A small sailboat riding a long swell at dusk.' },
+    { id: 'squall', label: 'squall', make: () => makeBoatScene('squall'), portraitDensity: 100, alt: 'A small sailboat pitching through a squall: dark clouds, rain and breaking waves, its lantern lit.' },
     { id: 'light', label: 'lighthouse', make: makeLight, alt: 'A lighthouse on a rocky headland sweeping its beam across the night.' },
     { id: 'tempest', label: 'tempest', make: makeTempest, alt: 'A storm at sea: waves breaking on dark rocks under heavy clouds, with gulls.' },
   ];
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const made = {};
-  let active = null, activeId = null, mode = store('sceneMode') === 'chars' ? 'chars' : 'pixels';
+  let active = null, activeId = null, mode = store('sceneMode') === 'chars' ? 'chars' : 'pixels', paused = store('scenePaused') === '1';
   let start = 0, last = 0, tNow = 0, visible = true, revealedOnce = false;
   const isFull = () => html.classList.contains('scene-full');
+  const defOf = id => DEFS.find(d => d.id === id) || DEFS[0];
 
   function present() { if (mode === 'chars') drawChars(active); else pctx.putImageData(image, 0, 0); }
   function draw(t) { tNow = t; active.render(t); present(); }
@@ -662,10 +787,37 @@
     } else still.hidden = true; // framed, the still is exactly this frame
   }
 
+  // Framed: 240 x 150 at the largest whole-number scale that fits (max 3x).
+  // Full page: about 140 scene pixels to the screen's shorter side (the boats ask
+  // for bigger pixels on tall screens), rounded up to whole character cells and
+  // centered, so the last few pixels may be cropped.
+  function computeSize(def) {
+    if (isFull()) {
+      const vw = wrap.clientWidth, vh = wrap.clientHeight, portrait = vh > vw * 1.25;
+      const s = Math.max(2, Math.round(Math.min(vw, vh) / (portrait && def.portraitDensity ? def.portraitDensity : 140)));
+      const w = Math.ceil(vw / s / CW) * CW, h = Math.ceil(vh / s / CH) * CH;
+      return { w, h, s, left: Math.floor((vw - w * s) / 2), top: Math.floor((vh - h * s) / 2), full: true };
+    }
+    const cw = wrap.clientWidth, k = Math.min(3, Math.floor(cw / 240));
+    return { w: 240, h: 150, s: k >= 2 ? k : cw / 240, left: 0, top: 0, full: false };
+  }
+  function applySize(z) { // returns true when the scene resolution changed
+    S = z.s;
+    if (z.full) root.style.width = root.style.height = '';
+    else { root.style.width = Math.round(z.w * z.s) + 'px'; root.style.height = Math.round(z.h * z.s) + 'px'; }
+    inner.style.left = z.left + 'px'; inner.style.top = z.top + 'px';
+    inner.style.width = Math.round(z.w * z.s) + 'px'; inner.style.height = Math.round(z.h * z.s) + 'px';
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    chr.width = Math.round(z.w * z.s * dpr); chr.height = Math.round(z.h * z.s * dpr);
+    if (z.w !== W || z.h !== H || !image) { setResolution(z.w, z.h); return true; }
+    return false;
+  }
+
   function show(id) {
-    const def = DEFS.find(d => d.id === id) || DEFS[0];
+    const def = defOf(id);
     if (active && active.deactivate) active.deactivate();
     if (active && active.leave) active.leave();
+    applySize(computeSize(def));
     active = made[def.id] || (made[def.id] = def.make());
     activeId = def.id;
     root.setAttribute('aria-label', def.alt);
@@ -698,36 +850,20 @@
     nav.querySelectorAll('[data-layout]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layout === l)));
     fit();
   }
-  // Framed: 240 x 150 at the largest whole-number scale that fits (max 3x).
-  // Full page: about 140 scene pixels to the screen's shorter side, rounded up to
-  // whole character cells, centered (the last few pixels may be cropped).
+  function setPaused(p) {
+    paused = p;
+    store('scenePaused', p ? '1' : '0');
+    const b = nav.querySelector('[data-pause]'); if (b) b.textContent = p ? 'play' : 'pause';
+    if (!p && active) { start = performance.now() - (tNow - active.T0) * 1000; last = 0; } // resume where it stopped
+  }
   function fit() {
-    let w, h, s;
-    if (isFull()) {
-      const vw = wrap.clientWidth, vh = wrap.clientHeight;
-      s = Math.max(2, Math.round(Math.min(vw, vh) / 140));
-      w = Math.ceil(vw / s / CW) * CW; h = Math.ceil(vh / s / CH) * CH;
-      root.style.width = root.style.height = '';
-      inner.style.left = Math.floor((vw - w * s) / 2) + 'px'; inner.style.top = Math.floor((vh - h * s) / 2) + 'px';
-    } else {
-      w = 240; h = 150;
-      const cw = wrap.clientWidth, k = Math.min(3, Math.floor(cw / w));
-      s = k >= 2 ? k : cw / w;
-      root.style.width = Math.round(w * s) + 'px'; root.style.height = Math.round(h * s) + 'px';
-      inner.style.left = inner.style.top = '0px';
-    }
-    S = s;
-    inner.style.width = Math.round(w * s) + 'px'; inner.style.height = Math.round(h * s) + 'px';
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    chr.width = Math.round(w * s * dpr); chr.height = Math.round(h * s * dpr);
-    if (w !== W || h !== H || !image) {
-      setResolution(w, h);
-      if (activeId) show(activeId); // recompose the current scene for the new size
-    } else if (active) { if (active.relayout) active.relayout(); present(); }
+    if (!activeId) return;
+    if (applySize(computeSize(defOf(activeId)))) show(activeId); // recompose the scene for the new size
+    else { if (active.relayout) active.relayout(); present(); }
   }
   function tick(now) {
     requestAnimationFrame(tick);
-    if (reduce || !visible || document.hidden || !active) return;
+    if (reduce || paused || !visible || document.hidden || !active) return;
     if (now - last < (mode === 'chars' ? 50 : 33)) return;
     last = now;
     draw(active.T0 + (now - start) / 1000);
@@ -740,13 +876,15 @@
   nav.innerHTML =
     `<span class="group">${DEFS.map(d => btn('scene', d.id, d.label)).join('')}</span>` +
     `<span class="group">${btn('mode', 'pixels', 'pixels')}${btn('mode', 'chars', 'characters')}</span>` +
-    `<span class="group">${btn('layout', 'full', 'full page')}${btn('layout', 'framed', 'framed')}</span>`;
+    `<span class="group">${btn('layout', 'full', 'full page')}${btn('layout', 'framed', 'framed')}` +
+    (reduce ? '' : `<button type="button" data-pause class="pause">${paused ? 'play' : 'pause'}</button>`) + `</span>`;
   wrap.after(nav);
   nav.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.scene) show(b.dataset.scene);
     else if (b.dataset.mode && b.dataset.mode !== mode) setMode(b.dataset.mode);
     else if (b.dataset.layout) setLayout(b.dataset.layout);
+    else if ('pause' in b.dataset) setPaused(!paused);
   });
 
   const pos = e => { const r = inner.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
@@ -759,7 +897,6 @@
   // The inline script in the page head already applied the stored layout, before
   // anything was drawn; here we only sync the switcher to it.
   nav.querySelectorAll('[data-layout]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layout === (isFull() ? 'full' : 'framed'))));
-  fit();
   show(store('scene'));
   setMode(mode);
   requestAnimationFrame(tick);
