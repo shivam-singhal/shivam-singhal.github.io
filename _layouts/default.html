@@ -6,9 +6,17 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>{{ page.title }}</title>
     <link rel="stylesheet" href="style.css">
+    {%- if page.scene %}
+    <script>
+      // Full-page art is the default; "framed" puts it under the text. Set before
+      // the first paint so the layout never jumps. No JavaScript means framed.
+      try { if (localStorage.getItem('sceneLayout') !== 'framed') document.documentElement.classList.add('scene-full'); }
+      catch (e) { document.documentElement.classList.add('scene-full'); }
+    </script>
+    {%- endif %}
   </head>
   <body>
     {{ content }}

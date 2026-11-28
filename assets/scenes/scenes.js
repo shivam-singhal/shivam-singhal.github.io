@@ -1,14 +1,17 @@
 /*
  * Homepage art: four pixel-art sea scenes, each drawable as pixels or as
- * colored characters.
+ * colored characters, shown either full page or framed under the text.
  *
  * The page HTML already shows a still image of a scene (a PNG in this folder).
- * That still is frame one of the scene's animation, so when this script takes
- * over, the switch is invisible and the scene simply starts moving. If this
- * script never runs, the still and the text above it remain.
+ * In the framed layout that still is exactly frame one of the animation, so the
+ * handoff is invisible. Full page, scenes re-compose for the screen's shape, so
+ * the cropped still is shown first and the live scene fades in over it. If this
+ * script never runs, the still and the text remain.
  *
- * Every scene draws into the same 240 x 150 pixel buffer. In "characters" mode
- * the buffer is read back in 3 x 5 pixel cells (an 80 x 30 grid) and each cell
+ * Every scene draws into one pixel buffer. Framed it is 240 x 150; full page it
+ * is sized to the screen with pixels around 140 to the shorter side, and every
+ * scene places its horizon, land and text as fractions of that size. In
+ * "characters" mode the buffer is read back in 3 x 5 pixel cells and each cell
  * becomes one colored character on a dark background.
  *
  * To regenerate the still images after changing a scene: see _tools/make-stills.js.
@@ -17,9 +20,10 @@
   'use strict';
   const root = document.getElementById('scene');
   if (!root) return;
+  const html = document.documentElement, wrap = root.parentElement;
 
-  const W = 240, H = 150;                       // scene resolution in pixels
-  const CW = 3, CH = 5, COLS = W / CW, ROWS = H / CH; // character grid: 80 x 30
+  const CW = 3, CH = 5;                 // character cell, in scene pixels
+  let W = 240, H = 150, COLS = 80, ROWS = 30, S = 3; // scene size, grid size, CSS px per scene pixel
 
   // ---------- helpers ----------
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -43,6 +47,7 @@
   }
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const store = (k, v) => { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); } catch (e) { v = null; } return v; };
+  const starCount = n => Math.round(n * (W * H) / 36000); // keep star density the same at any size
 
   // ---------- the homepage text, read from the page so index.md stays the one source ----------
   const intro = document.querySelector('.intro');
@@ -55,30 +60,39 @@
     for (const l of p.links) out = out.replace(new RegExp('(^|[^\\w>])(' + l.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\w<])'), (m, pre, w) => `${pre}<a href="${esc(l.href)}">${w}</a>`);
     return out;
   }
+  const showIntro = v => intro && intro.classList.toggle('sr-only', !v);
 
-  // ---------- stage: pixel canvas, character canvas, text layers ----------
+  // ---------- stage: an inner box exactly W*S x H*S holding both canvases and the text layers ----------
   const still = root.querySelector('.scene-still');
-  const pix = document.createElement('canvas'); pix.width = W; pix.height = H; pix.className = 'scene-pixels';
+  const inner = document.createElement('div'); inner.className = 'scene-inner';
+  const pix = document.createElement('canvas'); pix.className = 'scene-pixels';
   const chr = document.createElement('canvas'); chr.className = 'scene-chars'; chr.hidden = true;
   const flow = document.createElement('div'); flow.className = 'scene-flow'; flow.setAttribute('aria-hidden', 'true');
   const hot = document.createElement('div'); hot.className = 'scene-hot';
-  root.append(pix, chr, flow, hot);
+  inner.append(pix, chr, flow, hot);
+  root.append(inner);
   const pctx = pix.getContext('2d'), cctx = chr.getContext('2d');
-  const image = pctx.createImageData(W, H), buf = new Uint32Array(image.data.buffer);
-  const ctx = { buf, flow, hot, stage: root, PARAS, linkify, mode: () => mode, showIntro: v => intro && intro.classList.toggle('sr-only', !v) };
+  let image, buf;
+  function setResolution(w, h) {
+    W = w; H = h; COLS = W / CW; ROWS = H / CH;
+    pix.width = W; pix.height = H;
+    image = pctx.createImageData(W, H); buf = new Uint32Array(image.data.buffer);
+    for (const k in made) delete made[k]; // scenes are composed for a size, so rebuild them
+  }
 
   // ---------- 1 · NIGHT SWELL ----------
   function makeSwell() {
-    const HY = 72;
+    const HY = Math.round(H * 0.48);
     const SKY = ['#070b18', '#0b1225', '#121b34', '#1a2743', '#253753', '#364b66'].map(rgb);
     const SEA = ['#050a14', '#08111e', '#0d1a2b', '#132639', '#1c3549', '#2a495d', '#3e6275'].map(rgb);
     const MOON = rgb('#f2eed6'), MOONS = rgb('#c4c0a3'), STAR = rgb('#e4ecf1'), STARD = rgb('#677f9a');
     const GL = rgb('#f4f0d8'), GL2 = rgb('#a3b9b8'), FOAM = rgb('#6f909b'), HOR = rgb('#4a6476');
     const CR = [[-3, -2, 2], [2, 3, 1.6], [3, -4, 1.1], [-4, 3, 1]];
     const r = mulberry32(11);
-    const stars = Array.from({ length: 85 }, () => ({ x: (r() * W) | 0, y: (r() * (HY - 4)) | 0, p: r() * 6.283, s: 0.6 + r() * 2.2, b: r() }));
+    const stars = Array.from({ length: starCount(85) }, () => ({ x: (r() * W) | 0, y: (r() * (HY - 4)) | 0, p: r() * 6.283, s: 0.6 + r() * 2.2, b: r() }));
+    const MX = Math.round(W * 0.74), MY = Math.round(HY * 0.36);
     let mx, my, tx, ty;
-    const reset = () => { mx = tx = 178; my = ty = 26; };
+    const reset = () => { mx = tx = MX; my = ty = MY; };
     reset();
     function render(t) {
       mx += (tx - mx) * 0.07; my += (ty - my) * 0.07;
@@ -139,7 +153,7 @@
 
   // ---------- 2 · THE LITTLE BOAT ----------
   function makeBoat() {
-    const HZ = 66;
+    const HZ = Math.round(H * 0.44), BASE = H * 2 / 3, BX = Math.round(W * 0.49), DRIFT = W * 0.26;
     const SKY = ['#0b1124', '#111932', '#1a2642', '#263551', '#38485e', '#56636c', '#7a8172'].map(rgb);
     const FAR = ['#14243a', '#1b3046', '#243d52', '#304d60', '#426171'].map(rgb);
     const SEA = ['#050d18', '#0a1726', '#102336', '#173146', '#214359', '#2f586d', '#447384'].map(rgb);
@@ -148,13 +162,13 @@
     const SAIL = rgb('#e6ddc4'), SAILS = rgb('#b1a990'), STAY = rgb('#56483c'), CABIN = rgb('#6d4c37');
     const WIN = rgb('#ffcf6a'), LAMP = rgb('#fff1c4'), WARM = rgb('#c99a50'), WARM2 = rgb('#7f6a4c');
     const T0 = 14.24;
-    const surf = (x, t) => 100 + 11 * Math.sin(x * 0.03 - t * 0.8) + 3.5 * Math.sin(x * 0.09 + t * 1.4 + 1) + 1.2 * Math.sin(x * 0.27 - t * 2.3);
+    const surf = (x, t) => BASE + 11 * Math.sin(x * 0.03 - t * 0.8) + 3.5 * Math.sin(x * 0.09 + t * 1.4 + 1) + 1.2 * Math.sin(x * 0.27 - t * 2.3);
     const r = mulberry32(5);
-    const stars = Array.from({ length: 40 }, () => ({ x: (r() * W) | 0, y: (r() * 40) | 0, p: r() * 6.283, s: 0.5 + r() * 1.8, b: r() }));
+    const stars = Array.from({ length: starCount(40) }, () => ({ x: (r() * W) | 0, y: (r() * H * 0.267) | 0, p: r() * 6.283, s: 0.5 + r() * 1.8, b: r() }));
     const ext0 = new Int16Array(H), ext1 = new Int16Array(H); // the boat's left/right edge on each pixel row
     const charSkip = new Uint8Array(COLS * ROWS);
     let bx, tx;
-    const reset = () => { bx = 118; tx = null; };
+    const reset = () => { bx = BX; tx = null; };
     reset();
 
     function sprite(lx, ly) {
@@ -171,7 +185,7 @@
     }
 
     function render(t) {
-      bx += ((tx != null ? tx : 118 + 62 * Math.sin((t - T0) * 0.16)) - bx) * 0.015;
+      bx += ((tx != null ? tx : BX + DRIFT * Math.sin((t - T0) * 0.16)) - bx) * 0.015;
       for (let y = 0; y < HZ; y++) { const v = 0.05 + 0.95 * Math.pow(y / HZ, 1.6); for (let x = 0; x < W; x++) buf[y * W + x] = ramp(SKY, v, x, y); }
       for (const s of stars) { const tw = 0.5 + 0.5 * Math.sin(t * s.s + s.p); if (tw > 0.6) buf[s.y * W + s.x] = s.b > 0.6 && tw > 0.85 ? STAR : STARD; }
       for (let y = HZ; y < H; y++) for (let x = 0; x < W; x++) {
@@ -197,8 +211,8 @@
           let v = 0.9 - Math.min(1, (y - s) / 42) * 0.85;
           if (Math.sin(x * 0.21 + y * 0.8 - t * 1.1) + Math.sin(x * 0.07 - y * 0.3 + t * 0.5) > 1.6) v += 0.12;
           let c = ramp(SEA, v, x, y);
-          if (y === y0) c = s < 96 && Math.abs(ds) < 0.5 ? FOAM : CREST;
-          else if (y === y0 + 1 && s < 93 && bay(x, y) > 0.5) c = FOAM;
+          if (y === y0) c = s < BASE - 4 && Math.abs(ds) < 0.5 ? FOAM : CREST;
+          else if (y === y0 + 1 && s < BASE - 7 && bay(x, y) > 0.5) c = FOAM;
           buf[y * W + x] = c;
         }
       }
@@ -212,7 +226,7 @@
     }
 
     // ---- text that flows around the sail, laid out with Pretext ----
-    let PT = null, loading = null, prepCache = {}, lastKey = '';
+    let PT = null, loading = null, prepCache = {}, lastKey = '', textH = 0;
     const FONT = '"Times New Roman", Times, serif';
     function prepFor(px) {
       if (!prepCache[px]) prepCache[px] = PARAS.map(p => PT.prepareWithSegments(p.text, `${p.italic ? 'italic ' : ''}${px}px ${FONT}`));
@@ -220,20 +234,24 @@
     }
     function layoutText() {
       if (!PT) return;
-      const sw = root.clientWidth, sh = root.clientHeight; if (!sw) return;
-      // A centered column, narrow enough to wrap, low enough in the sky that the
-      // sail pushes into its last lines whenever the boat rides a crest.
-      const k = sw / W, small = sw < 520, px = small ? 14 : 17, lh = Math.round(px * 1.45), gap = Math.round(lh * 0.4);
-      const colW = small ? sw - 2 * Math.max(14, Math.round(sw * 0.07)) : Math.min(400, sw * 0.6);
+      const sw = W * S, sh = H * S;
+      const vw = Math.min(sw, wrap.clientWidth || sw);     // the visible width (full page crops a few pixels)
+      const small = vw < 520, px = small ? 15 : 17, lh = Math.round(px * 1.45), gap = Math.round(lh * 0.4);
+      const colW = small ? vw - 2 * Math.max(16, Math.round(vw * 0.07)) : Math.min(400, vw * 0.6);
       const L = Math.round((sw - colW) / 2), R = L + colW, pad = Math.round(px * 0.8);
-      const prep = prepFor(px), out = [];
-      let y = Math.round(sh * (small ? 0.07 : 0.25)), pi = 0, cur, guard = 0;
-      while (pi < PARAS.length && guard++ < 60) {
-        const r0 = Math.max(0, Math.floor(y / k)), r1 = Math.min(H - 1, Math.floor((y + lh) / k));
+      // Sit the text just above where the sail reaches on a crest, so the sail
+      // pushes into its last lines each time the boat rides up.
+      const crestTop = (BASE - 14.7 - 35) * S;
+      if (!textH) textH = lh * 4.5;
+      let y = Math.round(clamp(crestTop + lh * 2.8 - textH, sh * 0.07, sh * 0.6));
+      const y0 = y, prep = prepFor(px), out = [];
+      let pi = 0, cur, guard = 0;
+      while (pi < PARAS.length && guard++ < 80) {
+        const r0 = Math.max(0, Math.floor(y / S)), r1 = Math.min(H - 1, Math.floor((y + lh) / S));
         let o0 = 9999, o1 = -1;
         for (let rr = r0; rr <= r1; rr++) if (ext1[rr] >= 0) { if (ext0[rr] < o0) o0 = ext0[rr]; if (ext1[rr] > o1) o1 = ext1[rr]; }
         let segs = [[L, R]];
-        if (o1 >= 0) { const a = o0 * k - pad, b = (o1 + 1) * k + pad; segs = []; if (a - L >= 48) segs.push([L, a]); if (R - b >= 48) segs.push([b, R]); }
+        if (o1 >= 0) { const a = o0 * S - pad, b = (o1 + 1) * S + pad; segs = []; if (a - L >= 48) segs.push([L, a]); if (R - b >= 48) segs.push([b, R]); }
         let placed = 0, ended = false;
         for (const [s0, s1] of segs) {
           const line = PT.layoutNextLine(prep[pi], s1 - s0, cur);
@@ -244,6 +262,8 @@
         if (ended) { pi++; cur = undefined; y += gap; if (!placed) continue; }
         y += lh;
       }
+      if (!out.length) return;
+      textH = 0.8 * textH + 0.2 * (y - y0); // smoothed, so the block doesn't jump as lines rewrap
       // in character mode, clear the cells behind each line so the words stay readable
       charSkip.fill(0);
       const cwPx = sw / COLS, chPx = sh / ROWS;
@@ -264,13 +284,13 @@
       T0, render, reset, ink: '#04080f', charGain: 1.5, charFloor: 0.07,
       get charSkip() { return PT ? charSkip : null; },
       point(x) { tx = clamp(x, 24, W - 24); }, leave() { tx = null; },
-      relayout() { lastKey = ''; layoutText(); },
-      // Until Pretext is ready (or if it fails) the text stays above the picture.
+      relayout() { lastKey = ''; textH = 0; layoutText(); },
+      // Until Pretext is ready (or if it fails) the text stays where it is on the page.
       activate() {
-        if (PT) { ctx.showIntro(false); lastKey = ''; return; }
-        ctx.showIntro(true);
-        loading = loading || import('/assets/vendor/pretext/layout.js').then(m => { PT = m; }, e => { console.warn('Pretext did not load; text stays above the picture.', e); });
-        return loading.then(() => { if (PT && active === api) { ctx.showIntro(false); lastKey = ''; layoutText(); } });
+        if (PT) { showIntro(false); lastKey = ''; return; }
+        showIntro(true);
+        loading = loading || import('/assets/vendor/pretext/layout.js').then(m => { PT = m; }, e => { console.warn('Pretext did not load; the text stays as it is.', e); });
+        return loading.then(() => { if (PT && active === api) { showIntro(false); lastKey = ''; layoutText(); } });
       },
       deactivate() { flow.innerHTML = ''; lastKey = ''; },
     };
@@ -279,7 +299,7 @@
 
   // ---------- 3 · LIGHTHOUSE ----------
   function makeLight() {
-    const HY = 86;
+    const HY = Math.round(H * 0.573), YB = Math.round(H * 0.453);   // sea level, foot of the tower
     const P = [
       '#080c19', '#0d1427', '#151f37', '#1f2d4a', '#2b3d5d',             // 0-4 sky
       '#060b14', '#0a1424', '#112135', '#1b3147', '#29475f',             // 5-9 sea
@@ -292,13 +312,18 @@
     // what each color becomes when the beam falls on it
     const LIT = [2, 3, 4, 27, 28, 7, 8, 9, 30, 31, 11, 12, 13, 13, 14, 14, 16, 16, 18, 18, 20, 21, 21, 24, 24, 26, 26, 28, 29, 29, 31, 31];
     const idx = new Uint8Array(W * H), litMask = new Uint8Array(W * H), mask = new Uint8Array(W * H);
-    const CX = 38, TT = 42, TB = 68, Lx = CX, Ly = 36.5;
+    const CX = Math.max(16, Math.round(W * 0.158)), TB = YB, TT = YB - 26, Lx = CX, Ly = TT - 5.5;
     const top = new Float32Array(W);
-    for (let x = 0; x < W; x++) top[x] = 68 + 0.0125 * (x - CX) * (x - CX) + Math.round(1.2 * Math.sin(x * 0.8) + 0.8 * Math.sin(x * 2.1 + 1));
+    for (let x = 0; x < W; x++) top[x] = YB + 0.0125 * (x - CX) * (x - CX) + Math.round(1.2 * Math.sin(x * 0.8) + 0.8 * Math.sin(x * 2.1 + 1));
     const edge = new Int16Array(H).fill(-1);
     for (let y = HY; y < H; y++) for (let x = CX; x < W; x++) if (top[x] <= y) edge[y] = x;
     const r = mulberry32(23);
-    const stars = Array.from({ length: 70 }, () => ({ x: (r() * W) | 0, y: (r() * (HY - 6)) | 0, p: r() * 6.283, s: 0.5 + r() * 2, b: r() }));
+    const stars = Array.from({ length: starCount(70) }, () => ({ x: (r() * W) | 0, y: (r() * (HY - 6)) | 0, p: r() * 6.283, s: 0.5 + r() * 2, b: r() }));
+    // Words go to the right of the tower when there's room (wide screens), or in
+    // the sky above it (tall, narrow screens). The beam sweeps through them either way.
+    const right = W - (CX + 60) >= 120;
+    const TX0 = right ? CX + 60 : 8, TMAXW = right ? W - TX0 - 6 : W - 16, TY0 = right ? 13 : 10;
+    let textBox = { x: TX0, y: TY0, w: TMAXW, h: 50 };
     let aim = null, pixBoxes = [], charCells = [], charBoxes = [];
     const charSkip = new Uint8Array(COLS * ROWS);
 
@@ -307,12 +332,12 @@
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d');
       g.font = '8px Silkscreen'; g.textBaseline = 'top'; g.fillStyle = '#fff';
-      const X0 = 98, MAXW = 136, sp = g.measureText(' ').width;
-      let y = 13; pixBoxes = [];
+      const sp = g.measureText(' ').width;
+      let y = TY0; pixBoxes = [];
       for (const p of PARAS) {
         let line = [], lw = 0;
         const flush = () => {
-          let x = X0;
+          let x = TX0;
           for (const w of line) {
             g.fillText(w, x, y);
             const ww = g.measureText(w).width, l = p.links.find(l => w.replace(/[^\w]/g, '') === l.word);
@@ -323,19 +348,20 @@
         };
         for (const w of p.text.split(' ')) {
           const ww = g.measureText(w).width;
-          if (line.length && lw + sp + ww > MAXW) flush();
+          if (line.length && lw + sp + ww > TMAXW) flush();
           lw += (line.length ? sp : 0) + ww; line.push(w);
         }
         if (line.length) flush();
         y += 4;
       }
+      textBox = { x: TX0, y: TY0, w: TMAXW, h: y - TY0 };
       const d = g.getImageData(0, 0, W, H).data;
       for (let i = 0; i < W * H; i++) mask[i] = d[i * 4 + 3] > 110 ? 1 : 0;
     }
     // character mode: the words themselves sit in the grid, one letter per cell
     function buildCharText() {
-      const C0 = 33, MAXC = COLS - C0 - 1;
-      let row = 3; charCells = []; charBoxes = []; charSkip.fill(0);
+      const C0 = Math.ceil(TX0 / CW), MAXC = COLS - C0 - 1;
+      let row = Math.round(TY0 / CH) + (right ? 0 : 1); charCells = []; charBoxes = []; charSkip.fill(0);
       for (const p of PARAS) {
         const lines = []; let line = '';
         for (const w of p.text.split(' ')) { if (line && (line + ' ' + w).length > MAXC) { lines.push(line); line = w; } else line = line ? line + ' ' + w : w; }
@@ -384,15 +410,16 @@
       for (let y = TB - 4; y < TB; y++) { idx[y * W + CX - 1] = 20; idx[y * W + CX] = 20; }
       for (let x = CX - 5; x <= CX + 5; x++) idx[(TT - 1) * W + x] = 20;
       for (let x = CX - 5; x <= CX + 5; x += 2) idx[(TT - 2) * W + x] = 20;
-      for (let y = 34; y <= 39; y++) for (let x = CX - 3; x <= CX + 3; x++) idx[y * W + x] = x === CX - 3 || x === CX + 3 || y === 34 ? 20 : 18;
-      [[33, 4], [32, 3], [31, 2], [30, 1]].forEach(([y, w]) => { for (let x = CX - w; x <= CX + w; x++) idx[y * W + x] = 16; });
-      idx[29 * W + CX] = 20;
-      // the beam: sweeps on its own, or points where the visitor points
+      for (let y = TT - 8; y <= TT - 3; y++) for (let x = CX - 3; x <= CX + 3; x++) idx[y * W + x] = x === CX - 3 || x === CX + 3 || y === TT - 8 ? 20 : 18;
+      [[TT - 9, 4], [TT - 10, 3], [TT - 11, 2], [TT - 12, 1]].forEach(([y, w]) => { for (let x = CX - w; x <= CX + w; x++) idx[y * W + x] = 16; });
+      idx[(TT - 13) * W + CX] = 20;
+      // the beam: sweeps on its own (tilted to pass through the words), or points where the visitor points
       let al, len, I, flash;
-      if (aim) { al = Math.atan2(aim.y - Ly, aim.x - Lx); len = 260; I = 0.9; flash = 0.15; }
+      if (aim) { al = Math.atan2(aim.y - Ly, aim.x - Lx); len = 2 * Math.hypot(W, H); I = 0.9; flash = 0.15; }
       else {
         const th = t * 0.75, c = Math.cos(th), s = Math.sin(th);
-        al = c >= 0 ? 0.035 : Math.PI - 0.035; len = 18 + 215 * Math.abs(c);
+        const tilt = right ? 0.035 : Math.atan2(textBox.y + textBox.h * 0.55 - Ly, textBox.x + textBox.w * 0.6 - Lx);
+        al = c >= 0 ? tilt : Math.PI - tilt; len = 18 + (W - 25) * Math.abs(c) * (right ? 1 : 1.3);
         I = 0.5 + 0.55 * Math.sqrt(Math.abs(c)); flash = Math.pow(Math.max(0, s), 10);
       }
       litMask.fill(0);
@@ -426,7 +453,7 @@
       ready: fontReady, isReady: () => fontLoaded,
       reset() { aim = null; },
       point(x, y) { aim = { x, y }; }, leave() { aim = null; },
-      activate() { ctx.showIntro(false); setHot(); return fontReady.then(() => { if (active === api) setHot(); }); },
+      activate() { showIntro(false); setHot(); return fontReady.then(() => { if (active === api) setHot(); }); },
       deactivate() { hot.innerHTML = ''; },
       modeChanged: setHot,
       charText() {
@@ -441,29 +468,33 @@
 
   // ---------- 4 · TEMPEST (after the stormy seascape that hung here before) ----------
   function makeTempest() {
-    const HZ = 86;
+    // composed on a 240 x 150 canvas; X() and Y() stretch that layout to the current size
+    const fx = W / 240, fy = H / 150, X = v => v * fx, Y = v => v * fy;
+    const HZ = Math.round(Y(86));
     const SKY = ['#121618', '#191f21', '#22292b', '#2d3537', '#3b4445', '#4f5856', '#68716b', '#878e84', '#a8ad9f', '#c9cbbb'].map(rgb);
     const SEA = ['#0d1311', '#141c19', '#1c2622', '#25312b', '#303d35', '#3e4c42', '#516052', '#687767', '#84917f'].map(rgb);
     const FOAM = ['#8e998c', '#b3baac', '#d4d8cb', '#eceee4'].map(rgb);
     const ROCK = ['#0a0b0b', '#121414', '#1a1d1c', '#242826', '#313633', '#414743'].map(rgb);
     const GULL = rgb('#e8eae0'), GULLD = rgb('#9fa499');
     const fbm = (x, y) => vnoise(x, y, 7) * 0.5 + vnoise(x * 2.03, y * 2.03, 8) * 0.25 + vnoise(x * 4.1, y * 4.1, 9) * 0.15 + vnoise(x * 8.3, y * 8.3, 10) * 0.1;
-    // land: a tall headland on the left, a reef with one big rock mid-left, rocks in the foreground and on the right
+    // land: a tall headland on the left, a reef with one big rock, rocks in the foreground and on the right
     const cliff = new Float32Array(W).fill(9999), reef = new Float32Array(W).fill(9999), reefBase = new Float32Array(W), fg = new Float32Array(W).fill(9999);
+    const RC = X(112), RW = X(32); // the big rock: center and half width
     for (let x = 0; x < W; x++) {
+      const u = x / fx; // position on the 240-wide layout
       // the headland keeps falling past the waterline, so it slopes into the sea instead of ending in a wall
-      if (x < 92) cliff[x] = 16 + Math.pow(x / 60, 2.4) * 52 + (vnoise(x * 0.2, 3, 1) - 0.5) * 7 + (vnoise(x * 0.9, 5, 2) - 0.5) * 3;
-      if (Math.abs(x - 112) < 32) reef[x] = 63 + Math.pow((x - 112) / 32, 2) * 12 + (vnoise(x * 0.3, 9, 3) - 0.5) * 5;
-      else if (x >= 66 && x <= 172) reef[x] = 82 + (vnoise(x * 0.15, 11, 4) - 0.5) * 8;
-      else if (x >= 203 && x <= 228) reef[x] = 106 + Math.pow((x - 215) / 12, 2) * 5 + (vnoise(x * 0.4, 2, 5) - 0.5) * 2;
-      reefBase[x] = x >= 203 ? 112 + (vnoise(x * 0.3, 4, 6) - 0.5) * 2 : 92 + (vnoise(x * 0.2, 13, 6) - 0.5) * 4;
-      if (x <= 85) fg[x] = 133 + Math.pow((x - 35) / 45, 2) * 14 + (vnoise(x * 0.25, 7, 7) - 0.5) * 5;
+      if (u < 92) cliff[x] = Y(16 + Math.pow(u / 60, 2.4) * 52) + (vnoise(x * 0.2, 3, 1) - 0.5) * 7 + (vnoise(x * 0.9, 5, 2) - 0.5) * 3;
+      if (Math.abs(x - RC) < RW) reef[x] = Y(63 + Math.pow((x - RC) / RW, 2) * 12) + (vnoise(x * 0.3, 9, 3) - 0.5) * 5;
+      else if (u >= 66 && u <= 172) reef[x] = Y(82) + (vnoise(x * 0.15, 11, 4) - 0.5) * 8;
+      else if (u >= 203 && u <= 228) reef[x] = Y(106 + Math.pow((u - 215) / 12, 2) * 5) + (vnoise(x * 0.4, 2, 5) - 0.5) * 2;
+      reefBase[x] = u >= 203 ? Y(112) + (vnoise(x * 0.3, 4, 6) - 0.5) * 2 : Y(92) + (vnoise(x * 0.2, 13, 6) - 0.5) * 4;
+      if (u <= 85) fg[x] = Y(133 + Math.pow((u - 35) / 45, 2) * 14) + (vnoise(x * 0.25, 7, 7) - 0.5) * 5;
     }
     const cliffEdge = new Int16Array(H).fill(-1);
-    for (let y = 0; y < H; y++) for (let x = 0; x < 92; x++) if (cliff[x] <= y) cliffEdge[y] = x;
-    const gulls = Array.from({ length: 8 }, (_, i) => {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (cliff[x] <= y) cliffEdge[y] = x;
+    const gulls = Array.from({ length: Math.max(5, Math.round(8 * fx)) }, (_, i) => {
       const q = mulberry32(100 + i);
-      return { cx: 18 + q() * 150, cy: 14 + q() * 44, ax: 6 + q() * 22, ay: 2 + q() * 6, w: 0.25 + q() * 0.35, p: q() * 6.283, big: q() > 0.6 };
+      return { cx: X(18 + q() * 150), cy: Y(14 + q() * 44), ax: X(6 + q() * 22), ay: 2 + q() * 6, w: 0.25 + q() * 0.35, p: q() * 6.283, big: q() > 0.6 };
     });
     // waves break on the big rock every few seconds; spray is a pure function of
     // time, so the still frame and the animation always agree
@@ -483,8 +514,7 @@
         if (x < 0 || x >= W || y < 0 || y >= H) continue;
         const age = dt / life;
         if (hash(seed, i, 45) < age * 0.6) continue; // thins out as it falls
-        const c = age < 0.3 ? FOAM[3] : age < 0.65 ? FOAM[2] : FOAM[1];
-        buf[y * W + x] = c;
+        buf[y * W + x] = age < 0.3 ? FOAM[3] : age < 0.65 ? FOAM[2] : FOAM[1];
         if (r4 > 0.7 && x + 1 < W) buf[y * W + x + 1] = FOAM[1];
       }
     }
@@ -496,13 +526,14 @@
 
     function render(t) {
       lastT = t;
+      const gx0 = X(192), gy0 = Y(60), gr = 95 * Math.max(fx, fy);
       for (let y = 0; y < HZ; y++) {
         const dark = 1 - y / HZ;
         for (let x = 0; x < W; x++) {
-          const dx = (x - 192) / 1.6, dy = y - 60, d = Math.sqrt(dx * dx + dy * dy);
-          const glow = d < 95 ? Math.pow(1 - d / 95, 1.5) : 0;
+          const dx = (x - gx0) / 1.6, dy = y - gy0, d = Math.sqrt(dx * dx + dy * dy);
+          const glow = d < gr ? Math.pow(1 - d / gr, 1.5) : 0;
           const cloud = fbm(x * 0.022 - t * 0.05, y * 0.055 + t * 0.008);
-          const v = 0.16 + 0.6 * glow + (cloud - 0.5) * 0.6 - 0.16 * dark - 0.12 * Math.max(0, 1 - x / 120) * dark;
+          const v = 0.16 + 0.6 * glow + (cloud - 0.5) * 0.6 - 0.16 * dark - 0.12 * Math.max(0, 1 - x / X(120)) * dark;
           buf[y * W + x] = ramp(SKY, v, x, y);
         }
       }
@@ -513,13 +544,12 @@
           const h = 0.7 * Math.sin(z * 1.25 + t * 1.7 + 1.3 * Math.sin(u * 0.8 + t * 0.35))
                   + 0.42 * Math.sin(u * 3.3 - z * 0.6 + t * 1.0)
                   + 0.26 * Math.sin(u * 7.7 + z * 1.7 - t * 2.6) * Math.min(1, dep * 2.2);
-          const refl = (x > 110 ? Math.min(1, (x - 110) / 90) : 0) * Math.pow(1 - dep, 1.4) * 0.35;
+          const refl = (x > X(110) ? Math.min(1, (x - X(110)) / X(90)) : 0) * Math.pow(1 - dep, 1.4) * 0.35;
           let c = ramp(SEA, 0.18 + 0.2 * Math.pow(1 - dep, 2) + refl + 0.2 * h * (0.4 + 0.6 * dep), x, y);
           if (h > 0.92) { // whitecaps break into streaks rather than one solid patch
             const f = (h - 0.92) * 3 * (0.5 + 0.5 * dep);
             if (f > bay(x, y) * 0.6 && Math.sin(x * 0.9 + y * 2.3 - t * 2 + 3 * Math.sin(x * 0.07)) > -0.35) c = ramp(FOAM, f, x, y);
-          }
-          else if (dep > 0.45 && h > 0.6 && Math.sin(x * 0.5 + y * 1.9 - t * 1.4) > 0.7) c = FOAM[0];
+          } else if (dep > 0.45 && h > 0.6 && Math.sin(x * 0.5 + y * 1.9 - t * 1.4) > 0.7) c = FOAM[0];
           buf[y * W + x] = c;
         }
       }
@@ -530,25 +560,26 @@
         if (y > HZ && e > 3 && hash(x, y, 14) < (y - HZ) / 30) c = n > 0.6 ? ROCK[1] : ROCK[0]; // wet and darker toward the water
         buf[y * W + x] = c;
       };
-      for (let x = 0; x < 92; x++) for (let y = Math.max(0, Math.ceil(cliff[x])); y < H; y++) rockAt(x, y, y - cliff[x], false);
-      for (let x = 0; x < W; x++) { if (reef[x] > 999) continue; for (let y = Math.ceil(reef[x]); y <= reefBase[x]; y++) rockAt(x, y, y - reef[x], x > 112); }
+      for (let x = 0; x < W; x++) { if (cliff[x] > 999) continue; for (let y = Math.max(0, Math.ceil(cliff[x])); y < H; y++) rockAt(x, y, y - cliff[x], false); }
+      for (let x = 0; x < W; x++) { if (reef[x] > 999) continue; for (let y = Math.ceil(reef[x]); y <= reefBase[x] && y < H; y++) rockAt(x, y, y - reef[x], x > RC); }
       // churning foam where water meets rock, stronger as a wave breaks
       const ft = Math.floor(t * 7), surge = surgeAt(t);
       for (let x = 0; x < W; x++) {
         if (reef[x] > 999) continue;
-        const near = Math.abs(x - 112) < 40 ? surge : 0;
+        const near = Math.abs(x - RC) < RW + 8 ? surge : 0;
         for (let y = Math.round(reefBase[x]) - 2 - Math.round(near * 4); y <= reefBase[x] + 3; y++) if (y >= 0 && y < H && hash(x, y, ft) > 0.5 - near * 0.3) buf[y * W + x] = FOAM[y < reefBase[x] ? 2 : 1];
       }
-      for (let y = HZ; y < H; y++) { const ex = cliffEdge[y]; if (ex < 0) continue; for (let x = ex + 1; x <= ex + 3; x++) if (hash(x, y, ft) > 0.4 + (x - ex) * 0.13) buf[y * W + x] = FOAM[1]; }
-      for (let x = 0; x <= 85; x++) {
+      for (let y = HZ; y < H; y++) { const ex = cliffEdge[y]; if (ex < 0) continue; for (let x = ex + 1; x <= ex + 3 && x < W; x++) if (hash(x, y, ft) > 0.4 + (x - ex) * 0.13) buf[y * W + x] = FOAM[1]; }
+      for (let x = 0; x < W; x++) {
+        if (fg[x] > 999) continue;
         const tp = Math.ceil(fg[x]);
-        for (let y = tp; y < H; y++) rockAt(x, y, y - fg[x], x > 35);
-        for (let y = tp - 2; y < tp; y++) if (hash(x, y, ft + 3) > 0.55) buf[y * W + x] = FOAM[2];
+        for (let y = tp; y < H; y++) rockAt(x, y, y - fg[x], x > X(35));
+        for (let y = tp - 2; y < tp; y++) if (y >= 0 && y < H && hash(x, y, ft + 3) > 0.55) buf[y * W + x] = FOAM[2];
       }
       // spray from breaking waves, then from wherever the visitor tapped
       for (let k = Math.floor((t - 3) / PERIOD); k <= Math.floor(t / PERIOD); k++) {
         const s = 0.75 + 0.3 * hash(k, 1, 31);
-        spray(r1 => 84 + r1 * 56, x0 => reef[clamp(Math.round(x0), 0, W - 1)] - 1, crashAt(k), 170, 1000 + k, s, t, 20);
+        spray(r1 => RC - RW * 0.88 + r1 * RW * 1.75, x0 => reef[clamp(Math.round(x0), 0, W - 1)] - 1, crashAt(k), Math.round(170 * Math.max(1, fx * 0.8)), 1000 + k, s, t, 20);
       }
       bursts = bursts.filter(b => t - b.t < 3);
       for (const b of bursts) spray(r1 => b.x + (r1 - 0.5) * 12, () => b.y, b.t, 60, b.seed, 0.8, t, 20);
@@ -563,7 +594,7 @@
     return {
       T0, render, ink: '#090b0b', charGain: 2.1, charFloor: 0.05,
       reset() { bursts = []; },
-      click(x, y) { bursts.push({ x, y: Math.max(y, 60), t: lastT, seed: (Math.random() * 1e6) | 0 }); },
+      click(x, y) { bursts.push({ x, y: Math.max(y, Y(60)), t: lastT, seed: (Math.random() * 1e6) | 0 }); },
     };
   }
 
@@ -614,20 +645,31 @@
   ];
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const made = {};
-  let active = null, mode = store('sceneMode') === 'chars' ? 'chars' : 'pixels';
-  let start = 0, last = 0, tNow = 0, visible = true;
+  let active = null, activeId = null, mode = store('sceneMode') === 'chars' ? 'chars' : 'pixels';
+  let start = 0, last = 0, tNow = 0, visible = true, revealedOnce = false;
+  const isFull = () => html.classList.contains('scene-full');
 
   function present() { if (mode === 'chars') drawChars(active); else pctx.putImageData(image, 0, 0); }
-  const revealed = () => { if (still) still.hidden = true; }; // the canvas now shows the same frame the still did
   function draw(t) { tNow = t; active.render(t); present(); }
+  function revealed() {
+    if (revealedOnce) return;
+    revealedOnce = true;
+    if (!still) return;
+    if (isFull()) { // the live scene is composed for this screen, so fade it in over the cropped still
+      inner.style.opacity = '0';
+      requestAnimationFrame(() => { inner.style.transition = 'opacity .35s ease'; inner.style.opacity = '1'; });
+      setTimeout(() => { still.hidden = true; inner.style.transition = ''; }, 450);
+    } else still.hidden = true; // framed, the still is exactly this frame
+  }
 
   function show(id) {
     const def = DEFS.find(d => d.id === id) || DEFS[0];
     if (active && active.deactivate) active.deactivate();
     if (active && active.leave) active.leave();
     active = made[def.id] || (made[def.id] = def.make());
+    activeId = def.id;
     root.setAttribute('aria-label', def.alt);
-    ctx.showIntro(true);
+    showIntro(true);
     if (active.activate) active.activate();
     if (active.reset) active.reset();
     start = performance.now(); last = 0;
@@ -650,49 +692,82 @@
     store('sceneMode', m);
     nav.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
   }
+  function setLayout(l) {
+    html.classList.toggle('scene-full', l === 'full');
+    store('sceneLayout', l);
+    nav.querySelectorAll('[data-layout]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layout === l)));
+    fit();
+  }
+  // Framed: 240 x 150 at the largest whole-number scale that fits (max 3x).
+  // Full page: about 140 scene pixels to the screen's shorter side, rounded up to
+  // whole character cells, centered (the last few pixels may be cropped).
   function fit() {
-    const cw = root.parentElement.clientWidth, s = Math.min(3, Math.floor(cw / W));
-    const w = s >= 2 ? s * W : cw, h = Math.round(w * H / W);
-    root.style.width = w + 'px'; root.style.height = h + 'px';
+    let w, h, s;
+    if (isFull()) {
+      const vw = wrap.clientWidth, vh = wrap.clientHeight;
+      s = Math.max(2, Math.round(Math.min(vw, vh) / 140));
+      w = Math.ceil(vw / s / CW) * CW; h = Math.ceil(vh / s / CH) * CH;
+      root.style.width = root.style.height = '';
+      inner.style.left = Math.floor((vw - w * s) / 2) + 'px'; inner.style.top = Math.floor((vh - h * s) / 2) + 'px';
+    } else {
+      w = 240; h = 150;
+      const cw = wrap.clientWidth, k = Math.min(3, Math.floor(cw / w));
+      s = k >= 2 ? k : cw / w;
+      root.style.width = Math.round(w * s) + 'px'; root.style.height = Math.round(h * s) + 'px';
+      inner.style.left = inner.style.top = '0px';
+    }
+    S = s;
+    inner.style.width = Math.round(w * s) + 'px'; inner.style.height = Math.round(h * s) + 'px';
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    chr.width = Math.round(w * dpr); chr.height = Math.round(h * dpr);
-    if (active) { if (active.relayout) active.relayout(); present(); }
+    chr.width = Math.round(w * s * dpr); chr.height = Math.round(h * s * dpr);
+    if (w !== W || h !== H || !image) {
+      setResolution(w, h);
+      if (activeId) show(activeId); // recompose the current scene for the new size
+    } else if (active) { if (active.relayout) active.relayout(); present(); }
   }
   function tick(now) {
     requestAnimationFrame(tick);
-    if (reduce || !visible || document.hidden) return;
+    if (reduce || !visible || document.hidden || !active) return;
     if (now - last < (mode === 'chars' ? 50 : 33)) return;
     last = now;
     draw(active.T0 + (now - start) / 1000);
   }
 
-  // the switcher under the art
+  // the switcher
   const nav = document.createElement('nav');
   nav.className = 'scene-nav'; nav.setAttribute('aria-label', 'Homepage art');
+  const btn = (attr, v, label) => `<button type="button" data-${attr}="${v}" aria-pressed="false">${label}</button>`;
   nav.innerHTML =
-    `<span class="group">${DEFS.map(d => `<button type="button" data-scene="${d.id}" aria-pressed="false">${d.label}</button>`).join('')}</span>` +
-    `<span class="group"><button type="button" data-mode="pixels" aria-pressed="false">pixels</button><button type="button" data-mode="chars" aria-pressed="false">characters</button></span>`;
-  root.parentElement.after(nav);
+    `<span class="group">${DEFS.map(d => btn('scene', d.id, d.label)).join('')}</span>` +
+    `<span class="group">${btn('mode', 'pixels', 'pixels')}${btn('mode', 'chars', 'characters')}</span>` +
+    `<span class="group">${btn('layout', 'full', 'full page')}${btn('layout', 'framed', 'framed')}</span>`;
+  wrap.after(nav);
   nav.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.scene) show(b.dataset.scene); else if (b.dataset.mode && b.dataset.mode !== mode) setMode(b.dataset.mode);
+    if (b.dataset.scene) show(b.dataset.scene);
+    else if (b.dataset.mode && b.dataset.mode !== mode) setMode(b.dataset.mode);
+    else if (b.dataset.layout) setLayout(b.dataset.layout);
   });
 
-  const pos = e => { const r = root.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
-  root.addEventListener('pointermove', e => { if (active.point) active.point(...pos(e)); });
-  root.addEventListener('pointerdown', e => { if (e.target.closest('a')) return; if (active.point) active.point(...pos(e)); if (active.click) active.click(...pos(e)); });
-  root.addEventListener('pointerleave', () => { if (active.leave) active.leave(); });
+  const pos = e => { const r = inner.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+  root.addEventListener('pointermove', e => { if (active && active.point) active.point(...pos(e)); });
+  root.addEventListener('pointerdown', e => { if (!active || e.target.closest('a')) return; if (active.point) active.point(...pos(e)); if (active.click) active.click(...pos(e)); });
+  root.addEventListener('pointerleave', () => { if (active && active.leave) active.leave(); });
   if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(en => (visible = en.isIntersecting))).observe(root);
-  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(root.parentElement); else addEventListener('resize', fit);
+  if ('ResizeObserver' in window) new ResizeObserver(() => fit()).observe(wrap); else addEventListener('resize', fit);
 
+  // The inline script in the page head already applied the stored layout, before
+  // anything was drawn; here we only sync the switcher to it.
+  nav.querySelectorAll('[data-layout]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layout === (isFull() ? 'full' : 'framed'))));
   fit();
   show(store('scene'));
   setMode(mode);
   requestAnimationFrame(tick);
 
-  // used by _tools/make-stills.js to save each scene's first frame as a PNG
+  // used by _tools/make-stills.js to save each scene's first frame (framed, 240 x 150) as a PNG
   // (async because a scene may wait for its font before drawing its first frame)
   window.__sceneStill = async id => {
+    if (isFull()) setLayout('framed');
     const m = mode; mode = 'pixels';
     show(id);
     if (active.ready) await active.ready;

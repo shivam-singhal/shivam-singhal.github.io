@@ -1,5 +1,6 @@
 ---
 layout: default
+scene: true
 ---
 
 <div class="intro" markdown="1">

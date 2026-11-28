@@ -76,7 +76,8 @@ p {
 }
 .scene-still { display: block; width: 100%; height: auto; }
 .scene-still, .scene-pixels { image-rendering: pixelated; }
-.scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.scene-inner { position: absolute; left: 0; top: 0; }
+.scene-inner canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* text that flows around the boat */
 .scene-flow { position: absolute; inset: 0; pointer-events: none; }
@@ -117,6 +118,57 @@ p {
 }
 .scene-nav button:hover { color: var(--hover-color); }
 .scene-nav button[aria-pressed="true"] { color: #000; text-decoration: none; cursor: default; }
+
+/* ---- Full page: the scene fills the screen, text and switcher sit on it ---- */
+html.scene-full, html.scene-full body { height: 100%; }
+html.scene-full body {
+    margin: 0;
+    max-width: none;
+    padding: 0;
+    overflow: hidden;
+    background: #04070e;
+}
+.scene-full .scene-wrap { position: fixed; inset: 0; margin: 0; }
+.scene-full .scene { width: 100%; height: 100%; max-width: none; }
+.scene-full .scene-still { width: 100%; height: 100%; object-fit: cover; }
+.scene-full .intro,
+.scene-full .scene-nav {
+    position: fixed;
+    z-index: 2;
+    color: #e6edef;
+    text-shadow: 0 1px 0 rgba(4, 7, 14, .8), 0 0 8px rgba(4, 7, 14, .6);
+}
+.scene-full .intro {
+    top: max(32px, env(safe-area-inset-top, 0px));
+    left: max(32px, env(safe-area-inset-left, 0px));
+    right: max(32px, env(safe-area-inset-right, 0px));
+    max-width: 34em;
+    font-size: 17px;
+    line-height: 1.35;
+    pointer-events: none; /* let the cursor reach the scene, except on links */
+}
+.scene-full .intro p { margin: 0 0 10px; }
+.scene-full .intro a,
+.scene-full .intro a:visited { color: #fff; pointer-events: auto; }
+.scene-full .intro a:hover { color: #cfe0dc; }
+.scene-full .scene-nav {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    padding: 40px max(32px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(32px, env(safe-area-inset-left, 0px));
+    /* a soft fade so the links stay readable over bright surf or moonlight */
+    background: linear-gradient(to top, rgba(4, 7, 14, .62), rgba(4, 7, 14, .35) 55%, rgba(4, 7, 14, 0));
+    pointer-events: none;
+}
+.scene-full .scene-nav .group { pointer-events: auto; }
+.scene-full .scene-nav button { color: #aebfc3; }
+.scene-full .scene-nav button:hover { color: #fff; }
+.scene-full .scene-nav button[aria-pressed="true"] { color: #fff; }
+@media (max-width: 600px) {
+    .scene-full .intro { top: max(24px, env(safe-area-inset-top, 0px)); left: 20px; right: 20px; font-size: 16px; }
+    .scene-full .scene-nav { padding-left: 20px; padding-right: 20px; font-size: 14px; gap: 6px 16px; }
+}
 
 .sr-only {
     position: absolute;
