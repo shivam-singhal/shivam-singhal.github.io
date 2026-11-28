@@ -8,4 +8,4 @@ I write [here](https://shivamsinghal.net/writing) occasionally.
 
 *shivam at waldium.com*
 
-<img id="theme-image" class="theme-image" alt="Theme artwork">
+<img class="theme-image" src="images/turner_sea.jpg" alt="Stormy seascape painting">
