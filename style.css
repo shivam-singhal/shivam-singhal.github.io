@@ -8,11 +8,17 @@
     --bg-color: #F5F7F6;
 }
 
+@font-face {
+    font-family: "Silkscreen"; /* pixel font for the lighthouse scene; license in assets/fonts */
+    src: url("/assets/fonts/silkscreen-400.woff2") format("woff2");
+    font-display: swap;
+}
+
 body {
     font-family: "Times New Roman", Times, serif;
     font-size: 16px;
     line-height: 1.0;
-    max-width: 550px;
+    max-width: 720px; /* 3x the 240px-wide scenes */
     margin: 100px auto 40px auto;
     padding: 0 40px;
     color: #000;
@@ -54,10 +60,69 @@ p {
     margin: 16px 0;
 }
 
-img.theme-image {
-    max-width: 100% !important;
-    display: block !important;
-    margin: 40px auto !important; /* Top/bottom margin of 40px, auto for left/right centers it */
-    height: auto !important;      /* Maintains aspect ratio */
-    max-height: 400px !important; /* Optional: limits maximum height */
+@media (max-width: 600px) {
+    body { margin-top: 56px; padding: 0 20px; }
+}
+
+/* ---- Homepage art (assets/scenes/scenes.js) ---- */
+.scene-wrap { margin-top: 28px; }
+.scene {
+    position: relative;
+    max-width: 100%;
+    margin: 0 auto;
+    background: #0b1020;
+    overflow: hidden;
+    touch-action: pan-y;
+}
+.scene-still { display: block; width: 100%; height: auto; }
+.scene-still, .scene-pixels { image-rendering: pixelated; }
+.scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* text that flows around the boat */
+.scene-flow { position: absolute; inset: 0; pointer-events: none; }
+.scene-flow .ln {
+    position: absolute;
+    white-space: pre;
+    font-family: "Times New Roman", Times, serif;
+    color: #e9eff1;
+    text-shadow: 0 1px 0 rgba(5, 9, 18, .75), 0 0 6px rgba(5, 9, 18, .5);
+}
+.scene-flow .it { font-style: italic; }
+.scene-flow a, .scene-flow a:visited { pointer-events: auto; color: #fff; }
+
+/* link hotspots over the lighthouse's drawn words */
+.scene-hot { position: absolute; inset: 0; pointer-events: none; }
+.scene-hot a { position: absolute; pointer-events: auto; }
+.scene-hot a:hover, .scene-hot a:focus-visible { outline: 1px solid rgba(255, 236, 190, .8); outline-offset: 1px; }
+
+/* the switcher under the art */
+.scene-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 20px;
+    margin-top: 12px;
+    font-size: 15px;
+    line-height: 1.4;
+}
+.scene-nav .group { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.scene-nav button {
+    font: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--link-color);
+    text-decoration: underline;
+    cursor: pointer;
+}
+.scene-nav button:hover { color: var(--hover-color); }
+.scene-nav button[aria-pressed="true"] { color: #000; text-decoration: none; cursor: default; }
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
 }
