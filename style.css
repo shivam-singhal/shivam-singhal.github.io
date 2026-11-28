@@ -1,183 +1,99 @@
 ---
 ---
 
-:root {
-    /* Sage/Navy. The retired palettes are recorded in _archive/paintings.md. */
-    --link-color: #2F4F4F;
-    --hover-color: #7A8F7F;
-    --bg-color: #F5F7F6;
-}
+/*
+ * The homepage is one full-page scene (assets/scenes/scenes.js) with the text
+ * flowing over it and two sliders along the bottom. Without JavaScript the
+ * scene's still image fills the page and the text sits top-left.
+ *
+ * The site's original Sage/Navy palette and the retired homepage paintings are
+ * recorded in _archive/paintings.md.
+ */
 
-@font-face {
-    font-family: "Silkscreen"; /* pixel font for the lighthouse scene; license in assets/fonts */
-    src: url("/assets/fonts/silkscreen-400.woff2") format("woff2");
-    font-display: swap;
-}
-
+html, body { height: 100%; }
 body {
-    font-family: "Times New Roman", Times, serif;
-    font-size: 16px;
-    line-height: 1.0;
-    max-width: 720px; /* 3x the 240px-wide scenes */
-    margin: 100px auto 40px auto;
-    padding: 0 40px;
-    color: #000;
-    background-color: var(--bg-color);
-}
-
-h1 {
-    font-size: 20px;
-    font-weight: bold;
-    margin-bottom: 20px;
-}
-
-a {
-    color: var(--link-color);
-    text-decoration: underline;
-}
-
-/* This keeps links black even after visiting */
-a:visited {
-    color: var(--link-color);
-    text-decoration: underline;
-}
-
-/* Optional: This keeps links black when hovering */
-a:hover {
-    color: var(--hover-color);
-}
-
-ul {
-    padding-left: 20px;
     margin: 0;
-}
-
-li {
-    margin: 4px 0;
-}
-
-p {
-    margin: 16px 0;
-}
-
-@media (max-width: 600px) {
-    body { margin-top: 56px; padding: 0 20px; }
-}
-
-/* ---- Homepage art (assets/scenes/scenes.js) ---- */
-.scene-wrap { margin-top: 28px; }
-.scene {
-    position: relative;
-    max-width: 100%;
-    margin: 0 auto;
-    background: #0b1020;
     overflow: hidden;
-    touch-action: pan-y;
+    font-family: "Times New Roman", Times, serif;
+    font-size: 17px;
+    line-height: 1.35;
+    color: #e6edef;
+    background: #0b1124;
 }
-.scene-still { display: block; width: 100%; height: auto; }
-.scene-still, .scene-pixels { image-rendering: pixelated; }
-.scene-inner { position: absolute; left: 0; top: 0; }
-.scene-inner canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-/* text that flows around the boat */
+/* ---- the scene ---- */
+.scene-wrap { position: fixed; inset: 0; }
+.scene { position: relative; width: 100%; height: 100%; overflow: hidden; background: #0b1124; touch-action: pan-y; }
+.scene-still { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.scene-inner { position: absolute; left: 0; top: 0; }
+.scene-pixels { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+
+/* ---- text: the plain copy (shown until the scene lays the words out itself) ---- */
+.intro,
+.sea-controls {
+    position: fixed;
+    z-index: 2;
+    text-shadow: 0 1px 0 rgba(4, 7, 14, .8), 0 0 8px rgba(4, 7, 14, .6);
+}
+.intro {
+    top: max(32px, env(safe-area-inset-top, 0px));
+    left: max(32px, env(safe-area-inset-left, 0px));
+    right: max(32px, env(safe-area-inset-right, 0px));
+    max-width: 34em;
+    pointer-events: none; /* let the cursor reach the scene, except on links */
+}
+.intro p { margin: 0 0 10px; }
+.intro a, .intro a:visited { color: #fff; pointer-events: auto; }
+
+/* ---- text: the words flowing around the sail ---- */
 .scene-flow { position: absolute; inset: 0; pointer-events: none; }
 .scene-flow .ln {
     position: absolute;
     white-space: pre;
-    font-family: "Times New Roman", Times, serif;
     color: #e9eff1;
     text-shadow: 0 1px 0 rgba(5, 9, 18, .75), 0 0 6px rgba(5, 9, 18, .5);
 }
 .scene-flow .it { font-style: italic; }
 .scene-flow a, .scene-flow a:visited { pointer-events: auto; color: #fff; }
+/* by day the sky is bright, so the words turn dark */
+.scene-flow.day .ln { color: #0e1a22; text-shadow: 0 0 6px rgba(255, 255, 255, .55); }
+.scene-flow.day a, .scene-flow.day a:visited { color: #08131a; }
 
-/* link hotspots over the lighthouse's drawn words */
-.scene-hot { position: absolute; inset: 0; pointer-events: none; }
-.scene-hot a { position: absolute; pointer-events: auto; }
-.scene-hot a:hover, .scene-hot a:focus-visible { outline: 1px solid rgba(255, 236, 190, .8); outline-offset: 1px; }
+a { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { opacity: .8; }
+.intro a:focus-visible, .scene-flow a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 1px; }
 
-/* the switcher under the art */
-.scene-nav {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px 20px;
-    margin-top: 12px;
-    font-size: 15px;
-    line-height: 1.4;
-}
-.scene-nav .group { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-.scene-nav button {
-    font: inherit;
-    background: none;
-    border: 0;
-    padding: 4px 0; /* at least 24px tall to tap */
-    min-height: 24px;
-    color: var(--link-color);
-    text-decoration: underline;
-    cursor: pointer;
-}
-.scene-nav button:hover { color: var(--hover-color); }
-.scene-nav button[aria-pressed="true"] { color: #000; text-decoration: none; cursor: default; }
-.scene-nav .pause { margin-left: 6px; }
-
-/* keyboard focus is always visible */
-.scene-nav button:focus-visible,
-.intro a:focus-visible,
-.scene-flow a:focus-visible { outline: 2px solid var(--link-color); outline-offset: 3px; border-radius: 1px; }
-
-/* ---- Full page: the scene fills the screen, text and switcher sit on it ---- */
-html.scene-full, html.scene-full body { height: 100%; }
-html.scene-full body {
-    margin: 0;
-    max-width: none;
-    padding: 0;
-    overflow: hidden;
-    background: #04070e;
-}
-.scene-full .scene-wrap { position: fixed; inset: 0; margin: 0; }
-.scene-full .scene { width: 100%; height: 100%; max-width: none; }
-.scene-full .scene-still { width: 100%; height: 100%; object-fit: cover; }
-.scene-full .intro,
-.scene-full .scene-nav {
-    position: fixed;
-    z-index: 2;
-    color: #e6edef;
-    text-shadow: 0 1px 0 rgba(4, 7, 14, .8), 0 0 8px rgba(4, 7, 14, .6);
-}
-.scene-full .intro {
-    top: max(32px, env(safe-area-inset-top, 0px));
-    left: max(32px, env(safe-area-inset-left, 0px));
-    right: max(32px, env(safe-area-inset-right, 0px));
-    max-width: 34em;
-    font-size: 17px;
-    line-height: 1.35;
-    pointer-events: none; /* let the cursor reach the scene, except on links */
-}
-.scene-full .intro p { margin: 0 0 10px; }
-.scene-full .intro a,
-.scene-full .intro a:visited { color: #fff; pointer-events: auto; }
-.scene-full .intro a:hover { color: #cfe0dc; }
-.scene-full .scene-nav {
+/* ---- the sliders ---- */
+.sea-controls {
     left: 0;
     right: 0;
     bottom: 0;
-    margin: 0;
-    padding: 40px max(32px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(32px, env(safe-area-inset-left, 0px));
-    /* a soft fade so the links stay readable over bright surf or moonlight */
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 40px;
+    padding: 44px max(32px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(32px, env(safe-area-inset-left, 0px));
+    font-size: 15px;
+    /* a soft fade so the controls stay readable over bright surf */
     background: linear-gradient(to top, rgba(4, 7, 14, .62), rgba(4, 7, 14, .35) 55%, rgba(4, 7, 14, 0));
     pointer-events: none;
 }
-.scene-full .scene-nav .group { pointer-events: auto; }
-.scene-full .scene-nav button { color: #c3d1d4; }
-.scene-full .scene-nav button:focus-visible,
-.scene-full .intro a:focus-visible,
-.scene-flow a:focus-visible { outline-color: #fff; }
-.scene-full .scene-nav button:hover { color: #fff; }
-.scene-full .scene-nav button[aria-pressed="true"] { color: #fff; }
+.sea-controls .ctl { display: flex; align-items: center; gap: 12px; pointer-events: auto; }
+.sea-controls .name { color: #c3d1d4; }
+.sea-controls output { min-width: 4.5em; color: #fff; }
+.sea-controls input[type="range"] {
+    width: 160px;
+    height: 24px; /* a comfortable target */
+    margin: 0;
+    accent-color: #e6edef;
+    cursor: pointer;
+}
+.sea-controls input[type="range"]:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 2px; }
+
 @media (max-width: 600px) {
-    .scene-full .intro { top: max(24px, env(safe-area-inset-top, 0px)); left: 20px; right: 20px; font-size: 16px; }
-    .scene-full .scene-nav { padding-left: 20px; padding-right: 20px; font-size: 14px; gap: 6px 16px; }
+    .intro { top: max(24px, env(safe-area-inset-top, 0px)); left: 20px; right: 20px; font-size: 16px; }
+    .sea-controls { gap: 4px 24px; padding-left: 20px; padding-right: 20px; font-size: 14px; }
+    .sea-controls input[type="range"] { width: 130px; }
 }
 
 .sr-only {

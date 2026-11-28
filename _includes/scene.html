@@ -1,16 +1,11 @@
 <!--
-  Homepage art. The still image shows immediately and is the first frame of
-  the scene's animation; assets/scenes/scenes.js takes over once it loads.
-  Without JavaScript, the still and the text above it are the page.
+  Homepage art: a little boat at sea, set by two sliders (weather and time of
+  day). The still image shows at once; assets/scenes/scenes.js draws the live
+  scene and fades it in. Without JavaScript the still and the text remain.
 -->
-<link rel="preload" href="/assets/fonts/silkscreen-400.woff2" as="font" type="font/woff2" crossorigin>
 <div class="scene-wrap">
-  <div class="scene" id="scene" role="img" aria-label="A moonlit sea with waves rolling toward the viewer.">
-    <img class="scene-still" src="/assets/scenes/swell.png" width="240" height="150" alt="">
+  <div class="scene" id="scene" role="img" aria-label="A small sailboat riding a long swell at sea.">
+    <img class="scene-still" src="/assets/scenes/boat.png" width="240" height="150" alt="">
   </div>
 </div>
-<script>
-  // Returning visitors: show the still of the scene they picked last time.
-  try { var s = localStorage.getItem('scene'); if (/^(boat|squall|light|tempest)$/.test(s)) document.querySelector('#scene .scene-still').src = '/assets/scenes/' + s + '.png'; } catch (e) {}
-</script>
 <script src="/assets/scenes/scenes.js" defer></script>
