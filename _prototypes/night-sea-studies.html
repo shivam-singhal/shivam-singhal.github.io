@@ -1,0 +1,594 @@
+<title>Night Sea Studies</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Silkscreen&display=swap">
+<style>
+  /* Layout: a quiet single column of three stages; the pixel scenes carry the
+     color, the page around them stays paper-plain and gets out of the way. */
+  :root {
+    --bg: #eef1ef;
+    --fg: #15212b;
+    --muted: #586873;
+    --line: #cdd7d4;
+    --accent: #2f4f4f;
+    --chip: #e2e8e6;
+    --stage: #0b1020;
+    --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+    --pixel: "Silkscreen", ui-monospace, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d1218; --fg: #e2e9ec; --muted: #8d9ca7; --line: #24313c;
+      --accent: #9cbcb2; --chip: #18222c; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1218; --fg: #e2e9ec; --muted: #8d9ca7; --line: #24313c;
+    --accent: #9cbcb2; --chip: #18222c; color-scheme: dark;
+  }
+  body { background: var(--bg); color: var(--fg); font-family: var(--serif); font-size: 17px; line-height: 1.55; }
+  .wrap {
+    max-width: 780px; margin: 0 auto;
+    padding-block: 44px 72px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .eyebrow { font-family: var(--pixel); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px; }
+  h1 { font-weight: 500; font-size: clamp(30px, 6vw, 44px); line-height: 1.05; margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+  .lede { color: var(--muted); max-width: 60ch; margin: 12px 0 0; }
+  .replay {
+    margin-top: 18px; display: inline-flex; align-items: center; gap: 10px;
+    font: 500 15px var(--serif); color: var(--fg); background: var(--chip);
+    border: 1px solid var(--line); padding: 7px 14px; cursor: pointer; border-radius: 2px;
+  }
+  .replay:hover { border-color: var(--accent); }
+  .replay .px { font-family: var(--pixel); font-size: 10px; color: var(--accent); }
+  .hint { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
+
+  .study { margin-top: 56px; display: grid; gap: 14px; }
+  .study-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .study h2 { font-weight: 500; font-size: 27px; margin: 0; line-height: 1.1; }
+  .study .eyebrow { margin-bottom: 4px; }
+
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+  .seg button {
+    font: 11px var(--pixel); letter-spacing: .06em; text-transform: uppercase;
+    background: transparent; color: var(--muted); border: 0; padding: 7px 12px; cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+  .seg button:focus-visible, .replay:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .stage-wrap { width: 100%; }
+  .stage {
+    position: relative; margin: 0 auto; background: var(--stage); overflow: hidden;
+    touch-action: pan-y; cursor: crosshair;
+  }
+  .stage canvas {
+    display: block; width: 100%; height: 100%;
+    image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated;
+  }
+  .stage .state {
+    position: absolute; right: 8px; bottom: 8px; font: 10px var(--pixel); letter-spacing: .06em;
+    color: #cfdbe0; background: rgba(7, 11, 20, .55); padding: 3px 6px; pointer-events: none;
+  }
+
+  /* Text that sits above the scene (study 1) mirrors today's homepage */
+  .above { font-family: var(--serif); font-size: 18px; line-height: 1.5; margin: 0 0 4px; }
+  .above p { margin: 0 0 6px; }
+  .above a, .flow a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .above a { color: var(--accent); }
+
+  /* Text that flows around the boat (study 2) */
+  .flow { position: absolute; inset: 0; pointer-events: none; }
+  .flow .ln {
+    position: absolute; white-space: pre; font-family: "Newsreader", serif; font-weight: 400;
+    color: #e9eff1; text-shadow: 0 1px 0 rgba(5, 9, 18, .75), 0 0 6px rgba(5, 9, 18, .5);
+  }
+  .flow .ln.it { font-style: italic; }
+  .flow a { pointer-events: auto; color: #fff; }
+  .flow.fallback { padding: 6% 7%; color: #e9eff1; font-size: 16px; line-height: 1.45; }
+  .flow.fallback p { margin: 0 0 6px; }
+
+  /* Link hotspots over pixel text (study 3) */
+  .hot { position: absolute; inset: 0; pointer-events: none; }
+  .hot a { position: absolute; pointer-events: auto; border-radius: 1px; }
+  .hot a:hover, .hot a:focus-visible { outline: 1px solid rgba(255, 236, 190, .8); outline-offset: 1px; }
+
+  .notes { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 4px 0 0; font-size: 15.5px; }
+  .notes dt { font: 10.5px var(--pixel); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); padding-top: 4px; }
+  .notes dd { margin: 0; min-width: 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .foot { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+  @media (max-width: 520px) { .notes { grid-template-columns: 1fr; gap: 2px; } .notes dd { margin-bottom: 8px; } }
+</style>
+
+<div class="wrap">
+  <p class="eyebrow">Prototype · shivamsinghal.net</p>
+  <h1>Night Sea Studies</h1>
+  <p class="lede">Three pixel-art cover pages. Each one shows a still image the moment the page opens, then comes alive once its script is ready. The text in every scene is your real homepage copy.</p>
+  <button class="replay" id="replay" type="button"><span class="px">▶</span> Replay page load</button>
+  <p class="hint">Shows the still image for a moment, then the animation, the way a visitor sees the page load. The still is the first frame of the animation, so the switch has no jump.</p>
+
+  <!-- 1 · NIGHT SWELL -->
+  <section class="study" data-study="swell">
+    <div class="study-head">
+      <div><p class="eyebrow">Study 1 · text above the scene</p><h2>Night swell</h2></div>
+      <div class="seg" role="group" aria-label="Night swell display"><button type="button" data-mode="live" aria-pressed="true">Live</button><button type="button" data-mode="static" aria-pressed="false">Static</button></div>
+    </div>
+    <div class="above">
+      <p>I cofounded <a href="https://www.waldium.com">Waldium</a> to build tools for writing and publishing.</p>
+      <p>I write <a href="https://shivamsinghal.net/writing">here</a> occasionally.</p>
+      <p><em>shivam at waldium.com</em></p>
+    </div>
+    <div class="stage-wrap"><div class="stage" id="stage-swell"><canvas width="240" height="150" role="img" aria-label="Pixel art: moonlit sea with waves rolling toward the viewer"></canvas><span class="state"></span></div></div>
+    <dl class="notes">
+      <dt>Moves</dt><dd>Waves roll toward you, stars twinkle, and the moon's reflection breaks up on the water.</dd>
+      <dt>Try</dt><dd>Move your cursor across the sky, or tap it, to move the moon. Its path on the water follows.</dd>
+      <dt>Text</dt><dd>Sits above the picture, the same as today. The simplest option, and the text stays ordinary, selectable HTML.</dd>
+    </dl>
+  </section>
+
+  <!-- 2 · THE LITTLE BOAT -->
+  <section class="study" data-study="boat">
+    <div class="study-head">
+      <div><p class="eyebrow">Study 2 · text flows around the art</p><h2>The little boat</h2></div>
+      <div class="seg" role="group" aria-label="Little boat display"><button type="button" data-mode="live" aria-pressed="true">Live</button><button type="button" data-mode="static" aria-pressed="false">Static</button></div>
+    </div>
+    <div class="stage-wrap"><div class="stage" id="stage-boat"><canvas width="240" height="150" role="img" aria-label="Pixel art: a small sailboat riding a long swell at dusk"></canvas><div class="flow" aria-hidden="true"></div><span class="state"></span></div></div>
+    <p class="sr">I cofounded Waldium to build tools for writing and publishing. I write here occasionally. shivam at waldium.com</p>
+    <dl class="notes">
+      <dt>Moves</dt><dd>A long swell rolls through, and the boat rides it, tilting on each slope. A lit cabin window throws warm light on the water.</dd>
+      <dt>Try</dt><dd>Move your cursor left or right, and the boat drifts toward it. When it rises on a crest, the sail pushes into the words and they part around it.</dd>
+      <dt>Text</dt><dd>Laid out live with Pretext: each line is fitted to the space left beside the sail, every frame. The words stay real HTML with working links.</dd>
+    </dl>
+  </section>
+
+  <!-- 3 · LIGHTHOUSE -->
+  <section class="study" data-study="light">
+    <div class="study-head">
+      <div><p class="eyebrow">Study 3 · text drawn into the scene</p><h2>Lighthouse</h2></div>
+      <div class="seg" role="group" aria-label="Lighthouse display"><button type="button" data-mode="live" aria-pressed="true">Live</button><button type="button" data-mode="static" aria-pressed="false">Static</button></div>
+    </div>
+    <div class="stage-wrap"><div class="stage" id="stage-light"><canvas width="240" height="150" role="img" aria-label="Pixel art: a lighthouse on a rocky headland sweeping its beam across the night sky"></canvas><div class="hot"></div><span class="state"></span></div></div>
+    <p class="sr">I cofounded Waldium to build tools for writing and publishing. I write here occasionally. shivam at waldium.com</p>
+    <dl class="notes">
+      <dt>Moves</dt><dd>The beam sweeps around and flares when it turns toward you. Surf breaks against the rocks.</dd>
+      <dt>Try</dt><dd>Point at the sky to aim the beam yourself. Whatever words it touches light up. "Waldium" and "here" are still links.</dd>
+      <dt>Text</dt><dd>Drawn in pixels as part of the picture, so it matches the art exactly. The tradeoff: the text can't be selected, so a hidden copy is kept for screen readers and search engines.</dd>
+    </dl>
+  </section>
+
+  <p class="foot">Each scene is drawn at 240 × 150 pixels and scaled up. Animations pause when scrolled out of view, and visitors who have turned on "reduce motion" get the still image.</p>
+</div>
+
+<script>
+(() => {
+  // ---------- shared pixel helpers ----------
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const rgb = h => { const n = parseInt(h.slice(1), 16); return (0xff000000 | ((n & 255) << 16) | (n & 0xff00) | ((n >> 16) & 255)) >>> 0; };
+  const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+  const bay = (x, y) => B4[((y & 3) << 2) | (x & 3)];
+  function ramp(a, v, x, y) { // ordered-dither a 0..1 value across a palette ramp
+    if (v <= 0) return a[0];
+    if (v >= 1) return a[a.length - 1];
+    const f = v * (a.length - 1); let i = f | 0;
+    if (f - i > bay(x, y)) i++;
+    return a[i];
+  }
+  function mulberry32(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function hash(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+  function surface(canvas, W, H) { const ctx = canvas.getContext('2d'); const img = ctx.createImageData(W, H); return { buf: new Uint32Array(img.data.buffer), flush: () => ctx.putImageData(img, 0, 0) }; }
+  const LINKS = { Waldium: 'https://www.waldium.com', here: 'https://shivamsinghal.net/writing' };
+  const PARAS = [
+    { text: 'I cofounded Waldium to build tools for writing and publishing.', link: 'Waldium' },
+    { text: 'I write here occasionally.', link: 'here' },
+    { text: 'shivam at waldium.com', italic: true },
+  ];
+
+  // ---------- 1 · NIGHT SWELL ----------
+  function makeSwell(canvas) {
+    const W = 240, H = 150, HY = 72;
+    const S = surface(canvas, W, H), buf = S.buf;
+    const SKY = ['#070b18', '#0b1225', '#121b34', '#1a2743', '#253753', '#364b66'].map(rgb);
+    const SEA = ['#050a14', '#08111e', '#0d1a2b', '#132639', '#1c3549', '#2a495d', '#3e6275'].map(rgb);
+    const MOON = rgb('#f2eed6'), MOONS = rgb('#c4c0a3'), STAR = rgb('#e4ecf1'), STARD = rgb('#677f9a');
+    const GL = rgb('#f4f0d8'), GL2 = rgb('#a3b9b8'), FOAM = rgb('#6f909b'), HOR = rgb('#4a6476');
+    const CR = [[-3, -2, 2], [2, 3, 1.6], [3, -4, 1.1], [-4, 3, 1]];
+    const r = mulberry32(11);
+    const stars = Array.from({ length: 85 }, () => ({ x: (r() * W) | 0, y: (r() * (HY - 4)) | 0, p: r() * 6.283, s: 0.6 + r() * 2.2, b: r() }));
+    const D = { mx: 178, my: 26 };
+    let mx, my, tx, ty;
+    const reset = () => { mx = tx = D.mx; my = ty = D.my; };
+    reset();
+    function render(t) {
+      mx += (tx - mx) * 0.07; my += (ty - my) * 0.07;
+      for (let y = 0; y < HY; y++) {
+        const base = 0.04 + 0.8 * Math.pow(y / HY, 1.7);
+        for (let x = 0; x < W; x++) {
+          const dx = x - mx, dy = (y - my) * 1.15, d = Math.sqrt(dx * dx + dy * dy);
+          const g = d < 64 ? Math.pow(1 - d / 64, 2) * 0.5 : 0;
+          buf[y * W + x] = ramp(SKY, base + g, x, y);
+        }
+      }
+      for (const s of stars) {
+        const dx = s.x - mx, dy = s.y - my;
+        if (dx * dx + dy * dy < 400) continue;
+        const tw = 0.5 + 0.5 * Math.sin(t * s.s + s.p), i = s.y * W + s.x;
+        if (s.b > 0.94 && tw > 0.8) {
+          buf[i] = STAR;
+          if (s.x > 0) buf[i - 1] = STARD; if (s.x < W - 1) buf[i + 1] = STARD;
+          if (s.y > 0) buf[i - W] = STARD; if (s.y < HY - 1) buf[i + W] = STARD;
+        } else if (tw > 0.72) buf[i] = s.b > 0.5 ? STAR : STARD;
+        else if (tw > 0.35 && s.b > 0.3) buf[i] = STARD;
+      }
+      const cx = Math.round(mx), cy = Math.round(my);
+      for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) {
+        const q = dx * dx + dy * dy; if (q > 78) continue;
+        const x = cx + dx, y = cy + dy; if (x < 0 || x >= W || y < 0 || y >= HY) continue;
+        let c = MOON;
+        if (q > 52 && (dx < 0 || dy > 0) && bay(x, y) > 0.4) c = MOONS;
+        for (const k of CR) { const ex = dx - k[0], ey = dy - k[1]; if (ex * ex + ey * ey <= k[2] * k[2]) c = MOONS; }
+        buf[y * W + x] = c;
+      }
+      for (let x = 0; x < W; x++) buf[HY * W + x] = Math.abs(x - mx) < 5 ? GL : HOR;
+      for (let y = HY + 1; y < H; y++) {
+        const dep = (y - HY) / (H - HY), z = 1 / (dep + 0.03), sp = dep * W * 0.45 + 6;
+        const pw = 2 + dep * 40 * (0.7 + 0.6 * my / HY);
+        for (let x = 0; x < W; x++) {
+          const u = (x - W / 2) / sp;
+          const h = 0.62 * Math.sin(z * 1.6 + t * 1.25 + 0.9 * Math.sin(u * 1.2 + t * 0.25))
+                  + 0.34 * Math.sin(u * 4.2 + z * 0.8 - t * 0.6)
+                  + 0.22 * Math.sin(u * 9.5 - z * 2.1 + t * 2.2) * Math.min(1, dep * 2.5);
+          let c = ramp(SEA, 0.14 + 0.5 * Math.pow(1 - dep, 2.2) + 0.3 * h * (0.35 + 0.65 * dep), x, y);
+          if (h > 0.98 && dep > 0.25 && Math.sin(x * 0.7 + y * 1.3 - t) > -0.2) c = FOAM;   // crest streaks
+          const a = Math.abs(x - mx) / pw;
+          if (a < 1) {
+            // moonlight path: short horizontal dashes that wobble and glitter, wider near the viewer
+            const n = Math.sin(x * (0.9 - dep * 0.45) + 1.8 * Math.sin(y * 1.3 + t * 1.4) + t * 1.9) * Math.sin(y * 2.3 - t * 1.2 + x * 0.12);
+            const thr = 0.12 + a * a * 0.75 + (h < -0.3 ? 0.25 : 0);
+            if (n > thr + 0.32) c = GL; else if (n > thr) c = GL2;
+          }
+          buf[y * W + x] = c;
+        }
+      }
+      S.flush();
+    }
+    return { W, H, T0: 0, render, reset, point(x, y) { tx = clamp(x, 14, W - 14); ty = clamp(y, 11, HY - 14); }, leave() {} };
+  }
+
+  // ---------- 2 · THE LITTLE BOAT ----------
+  function makeBoat(canvas, stage, flow) {
+    const W = 240, H = 150, HZ = 66;
+    const S = surface(canvas, W, H), buf = S.buf;
+    const SKY = ['#0b1124', '#111932', '#1a2642', '#263551', '#38485e', '#56636c', '#7a8172'].map(rgb);
+    const FAR = ['#14243a', '#1b3046', '#243d52', '#304d60', '#426171'].map(rgb);
+    const SEA = ['#050d18', '#0a1726', '#102336', '#173146', '#214359', '#2f586d', '#447384'].map(rgb);
+    const FOAM = rgb('#bdd5d4'), CREST = rgb('#78a0a8'), STAR = rgb('#dfe7ee'), STARD = rgb('#5d7590');
+    const HULL = rgb('#4f3224'), HULLD = rgb('#2e1c14'), TRIM = rgb('#cdb68b'), MAST = rgb('#2a1c15');
+    const SAIL = rgb('#e6ddc4'), SAILS = rgb('#b1a990'), STAY = rgb('#56483c'), CABIN = rgb('#6d4c37');
+    const WIN = rgb('#ffcf6a'), LAMP = rgb('#fff1c4'), WARM = rgb('#c99a50'), WARM2 = rgb('#7f6a4c');
+    const T0 = 14.24;
+    const surf = (x, t) => 100 + 11 * Math.sin(x * 0.03 - t * 0.8) + 3.5 * Math.sin(x * 0.09 + t * 1.4 + 1) + 1.2 * Math.sin(x * 0.27 - t * 2.3);
+    const r = mulberry32(5);
+    const stars = Array.from({ length: 40 }, () => ({ x: (r() * W) | 0, y: (r() * 40) | 0, p: r() * 6.283, s: 0.5 + r() * 1.8, b: r() }));
+    const ext0 = new Int16Array(H), ext1 = new Int16Array(H);
+    let bx, tx;
+    const reset = () => { bx = 118; tx = null; };
+    reset();
+
+    function sprite(lx, ly) {
+      if (lx === 0 && ly === -35) return LAMP;
+      if (lx === 0 && ly >= -34 && ly <= -4) return MAST;
+      if (ly === -8 && lx >= -12 && lx <= -1) return MAST;
+      if (ly >= -6 && ly <= -4 && lx >= -7 && lx <= -2) return ly === -5 && (lx === -6 || lx === -4) ? WIN : CABIN;
+      if (ly >= -32 && ly <= -9 && lx < 0) { const e = 1 + Math.round((ly + 32) / 23 * 11); if (lx >= -e) return lx < -e * 0.72 ? SAILS : SAIL; }
+      if (ly >= -31 && ly <= -6 && lx > 0) { const e = Math.round((ly + 31) / 25 * 9); if (lx <= e) return lx > e * 0.6 ? SAILS : SAIL; }
+      if (ly >= -33 && ly <= -5 && lx > 0 && lx === Math.round((ly + 34) / 30 * 11)) return STAY;
+      if (ly === -4 && lx >= 9 && lx <= 11) return TRIM;
+      if (ly >= -3 && ly <= 1) { const hw = [11, 10, 9, 8, 6][ly + 3]; if (lx >= -hw + (ly >= 0 ? 1 : 0) && lx <= hw) return ly === -3 ? TRIM : ly >= 0 ? HULLD : HULL; }
+      return 0;
+    }
+
+    function render(t) {
+      const target = tx != null ? tx : 118 + 62 * Math.sin((t - T0) * 0.16);
+      bx += (target - bx) * 0.015;
+      for (let y = 0; y < HZ; y++) { const v = 0.05 + 0.95 * Math.pow(y / HZ, 1.6); for (let x = 0; x < W; x++) buf[y * W + x] = ramp(SKY, v, x, y); }
+      for (const s of stars) { const tw = 0.5 + 0.5 * Math.sin(t * s.s + s.p); if (tw > 0.6) buf[s.y * W + s.x] = s.b > 0.6 && tw > 0.85 ? STAR : STARD; }
+      for (let y = HZ; y < H; y++) for (let x = 0; x < W; x++) {
+        let v = 0.78 - (y - HZ) / 40 * 0.6;
+        if (Math.sin(x * 0.45 + y * 2.7 + t * 1.6) + Math.sin(x * 0.13 - t * 0.7) > 1.55) v += 0.25;
+        buf[y * W + x] = ramp(FAR, v, x, y);
+      }
+      // boat, sampled with inverse rotation so tilted pixels leave no holes
+      ext0.fill(9999); ext1.fill(-1);
+      const by = surf(bx, t) + 0.5;
+      const ang = Math.atan((surf(bx + 6, t) - surf(bx - 6, t)) / 12) * 0.9, cs = Math.cos(ang), sn = Math.sin(ang);
+      for (let sy = Math.floor(by - 42); sy <= Math.ceil(by + 5); sy++) {
+        if (sy < 0 || sy >= H) continue;
+        for (let sx = Math.floor(bx - 30); sx <= Math.ceil(bx + 30); sx++) {
+          if (sx < 0 || sx >= W) continue;
+          const dx = sx - bx, dy = sy - by;
+          const c = sprite(Math.round(dx * cs + dy * sn), Math.round(-dx * sn + dy * cs));
+          if (c) { buf[sy * W + sx] = c; if (sx < ext0[sy]) ext0[sy] = sx; if (sx > ext1[sy]) ext1[sy] = sx; }
+        }
+      }
+      // foreground swell drawn over the hull's lower edge
+      for (let x = 0; x < W; x++) {
+        const s = surf(x, t), y0 = Math.ceil(s), ds = surf(x + 1, t) - surf(x - 1, t);
+        for (let y = Math.max(y0, 0); y < H; y++) {
+          let v = 0.9 - Math.min(1, (y - s) / 42) * 0.85;
+          if (Math.sin(x * 0.21 + y * 0.8 - t * 1.1) + Math.sin(x * 0.07 - y * 0.3 + t * 0.5) > 1.6) v += 0.12;
+          let c = ramp(SEA, v, x, y);
+          if (y === y0) c = s < 96 && Math.abs(ds) < 0.5 ? FOAM : CREST;
+          else if (y === y0 + 1 && s < 93 && bay(x, y) > 0.5) c = FOAM;
+          buf[y * W + x] = c;
+        }
+      }
+      const ft = Math.floor(t * 8);
+      for (let k = 0; k < 7; k++) {
+        if (hash(k, ft, 3) < 0.35) continue;
+        const x = Math.round(bx - 5 + (hash(k, ft, 9) - 0.5) * 9), y = Math.round(surf(x, t) + 2 + k * 1.4);
+        if (x >= 0 && x < W && y < H) buf[y * W + x] = k < 3 ? WARM : WARM2;
+      }
+      S.flush();
+      layoutText();
+    }
+
+    // ---- text flow (Pretext) ----
+    let PT = null, prepCache = {}, lastKey = '';
+    const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    function linkify(text, word) {
+      const t = esc(text);
+      if (!word) return t;
+      return t.replace(new RegExp('\\b' + word + '\\b'), m => `<a href="${LINKS[word]}" target="_blank" rel="noopener">${m}</a>`);
+    }
+    function prepFor(px) {
+      if (!prepCache[px]) prepCache[px] = PARAS.map(p => PT.prepareWithSegments(p.text, `${p.italic ? 'italic ' : ''}${px}px Newsreader`));
+      return prepCache[px];
+    }
+    function layoutText() {
+      if (!PT) return;
+      const sw = stage.clientWidth, sh = stage.clientHeight; if (!sw) return;
+      // A centered column, narrow enough to wrap, sitting low enough in the sky
+      // that the sail pushes into its last lines whenever the boat rides a crest.
+      const k = sw / W, small = sw < 520, px = small ? 14 : 17, lh = Math.round(px * 1.45), gap = Math.round(lh * 0.4);
+      const colW = small ? sw - 2 * Math.max(14, Math.round(sw * 0.07)) : Math.min(400, sw * 0.6);
+      const L = Math.round((sw - colW) / 2), R = L + colW, pad = Math.round(px * 0.8);
+      const prep = prepFor(px), out = [];
+      let y = Math.round(sh * (small ? 0.07 : 0.25)), pi = 0, cur, guard = 0;
+      while (pi < PARAS.length && guard++ < 60) {
+        const r0 = Math.max(0, Math.floor(y / k)), r1 = Math.min(H - 1, Math.floor((y + lh) / k));
+        let o0 = 9999, o1 = -1;
+        for (let rr = r0; rr <= r1; rr++) if (ext1[rr] >= 0) { if (ext0[rr] < o0) o0 = ext0[rr]; if (ext1[rr] > o1) o1 = ext1[rr]; }
+        let segs = [[L, R]];
+        if (o1 >= 0) { const a = o0 * k - pad, b = (o1 + 1) * k + pad; segs = []; if (a - L >= 48) segs.push([L, a]); if (R - b >= 48) segs.push([b, R]); }
+        let placed = 0, ended = false;
+        for (const [s0, s1] of segs) {
+          const line = PT.layoutNextLine(prep[pi], s1 - s0, cur);
+          if (!line) { ended = true; break; }
+          out.push({ x: Math.round(s0), y, text: line.text, pi });
+          cur = line.end; placed++;
+        }
+        if (ended) { pi++; cur = undefined; y += gap; if (!placed) continue; }
+        y += lh;
+      }
+      const key = px + '|' + out.map(o => o.x + ',' + o.y + ',' + o.text).join('|');
+      if (key === lastKey) return;
+      lastKey = key;
+      flow.innerHTML = out.map(o => {
+        const p = PARAS[o.pi];
+        return `<span class="ln${p.italic ? ' it' : ''}" style="left:${o.x}px;top:${o.y}px;font-size:${px}px;line-height:${lh}px">${linkify(o.text, p.link)}</span>`;
+      }).join('');
+    }
+    function fallbackText() {
+      flow.classList.add('fallback');
+      flow.innerHTML = PARAS.map(p => `<p>${p.italic ? '<em>' + esc(p.text) + '</em>' : linkify(p.text, p.link)}</p>`).join('');
+    }
+    async function loadPretext(onReady) {
+      try {
+        await Promise.all([document.fonts.load('17px Newsreader'), document.fonts.load('italic 17px Newsreader')]);
+      } catch (e) {}
+      try {
+        PT = await import('https://cdn.jsdelivr.net/npm/@chenglou/pretext@1.0.0/dist/layout.js');
+        flow.classList.remove('fallback'); flow.innerHTML = ''; lastKey = '';
+        onReady();
+      } catch (e) {
+        console.warn('Pretext did not load; showing plain text instead.', e);
+        fallbackText();
+      }
+    }
+    fallbackText();
+    return {
+      W, H, T0, render, reset, loadPretext,
+      relayout() { lastKey = ''; layoutText(); },
+      point(x) { tx = clamp(x, 24, W - 24); }, leave() { tx = null; },
+    };
+  }
+
+  // ---------- 3 · LIGHTHOUSE ----------
+  function makeLight(canvas, stage, hot) {
+    const W = 240, H = 150, HY = 86;
+    const S = surface(canvas, W, H), buf = S.buf;
+    const P = [
+      '#080c19', '#0d1427', '#151f37', '#1f2d4a', '#2b3d5d',             // 0-4 sky
+      '#060b14', '#0a1424', '#112135', '#1b3147', '#29475f',             // 5-9 sea
+      '#0a0c11', '#151920', '#212833', '#333d4a',                        // 10-13 rock
+      '#cfd2cc', '#8c908b', '#9c3b36', '#692724', '#fff2c2', '#e8c46e', '#1c2025', // 14-20 tower
+      '#dfe7ee', '#5d7390', '#6a7e98', '#fff3cc', '#7c99a5', '#c9d9dd',  // 21-26 star, text, foam
+      '#3c5175', '#516790', '#6c82a6', '#3a5f76', '#53778b',             // 27-31 lit sky / sea
+    ];
+    const PR = P.map(rgb);
+    const LIT = [2, 3, 4, 27, 28, 7, 8, 9, 30, 31, 11, 12, 13, 13, 14, 14, 16, 16, 18, 18, 20, 21, 21, 24, 24, 26, 26, 28, 29, 29, 31, 31];
+    const idx = new Uint8Array(W * H);
+    const CX = 38, TT = 42, TB = 68, Lx = CX, Ly = 36.5;
+    const top = new Float32Array(W);
+    for (let x = 0; x < W; x++) top[x] = 68 + 0.0125 * (x - CX) * (x - CX) + Math.round(1.2 * Math.sin(x * 0.8) + 0.8 * Math.sin(x * 2.1 + 1));
+    const edge = new Int16Array(H).fill(-1); // rightmost rock pixel per sea row, for surf
+    for (let y = HY; y < H; y++) for (let x = CX; x < W; x++) if (top[x] <= y) edge[y] = x;
+    const r = mulberry32(23);
+    const stars = Array.from({ length: 70 }, () => ({ x: (r() * W) | 0, y: (r() * (HY - 6)) | 0, p: r() * 6.283, s: 0.5 + r() * 2, b: r() }));
+    const mask = new Uint8Array(W * H);
+    const T0 = 0.73;
+    let aim = null;
+
+    function buildText() {
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d');
+      g.font = '8px Silkscreen'; g.textBaseline = 'top'; g.fillStyle = '#fff';
+      const X0 = 98, MAXW = 136, boxes = [];
+      let y = 13;
+      PARAS.forEach(p => {
+        const words = p.text.split(' '); let line = [], lw = 0;
+        const flush = () => {
+          let x = X0;
+          line.forEach(w => {
+            g.fillText(w, x, y);
+            const ww = g.measureText(w).width;
+            if (p.link && w.replace(/[^\w]/g, '') === p.link) boxes.push({ x, y, w: ww, href: LINKS[p.link], label: p.link });
+            x += ww + g.measureText(' ').width;
+          });
+          y += 10; line = []; lw = 0;
+        };
+        words.forEach(w => {
+          const ww = g.measureText((line.length ? ' ' : '') + w).width;
+          if (lw + ww > MAXW && line.length) flush();
+          line.push(w); lw += g.measureText((line.length > 1 ? ' ' : '') + w).width;
+        });
+        if (line.length) flush();
+        y += 4;
+      });
+      const d = g.getImageData(0, 0, W, H).data;
+      for (let i = 0; i < W * H; i++) mask[i] = d[i * 4 + 3] > 110 ? 1 : 0;
+      hot.innerHTML = boxes.map(b => `<a href="${b.href}" target="_blank" rel="noopener" aria-label="${b.label}" style="left:${(b.x - 1) / W * 100}%;top:${(b.y - 2) / H * 100}%;width:${(b.w + 2) / W * 100}%;height:${11 / H * 100}%"></a>`).join('');
+    }
+
+    function render(t) {
+      for (let y = 0; y < HY; y++) { const v = 0.04 + 0.9 * Math.pow(y / HY, 1.8); for (let x = 0; x < W; x++) idx[y * W + x] = ramp([0, 1, 2, 3, 4], v, x, y); }
+      for (const s of stars) { const tw = 0.5 + 0.5 * Math.sin(t * s.s + s.p); if (tw > 0.55) idx[s.y * W + s.x] = s.b > 0.55 && tw > 0.8 ? 21 : 22; }
+      for (let y = HY; y < H; y++) {
+        const dep = (y - HY) / (H - HY);
+        for (let x = 0; x < W; x++) {
+          let v = 0.55 - dep * 0.45;
+          const w = Math.sin(x * (0.3 - dep * 0.18) + y * 1.9 - t * 1.3) + 0.6 * Math.sin(x * 0.11 + t * 0.6 + y * 0.4);
+          if (w > 1.15) v += 0.28; else if (w < -1.2) v -= 0.12;
+          idx[y * W + x] = ramp([5, 6, 7, 8, 9], v, x, y);
+        }
+      }
+      for (let i = 0; i < W * H; i++) if (mask[i]) idx[i] = 23;
+      for (let x = 0; x < W; x++) {
+        const tp = Math.round(top[x]); if (tp >= H) continue;
+        for (let y = Math.max(0, tp); y < H; y++) {
+          const e = y - tp;
+          let c = e < 1 ? 13 : e < 3 ? 12 : hash(x >> 1, y >> 1, 1) > 0.62 ? 12 : 11;
+          if (y > HY + 2 && e > 2) c = hash(x, y, 2) > 0.7 ? 11 : 10;
+          idx[y * W + x] = c;
+        }
+      }
+      const ft = Math.floor(t * 5);
+      for (let y = HY; y < H; y++) { const ex = edge[y]; if (ex < 0) continue; for (let x = ex + 1; x <= ex + 3 && x < W; x++) if (hash(x, y, ft) > 0.42 + (x - ex) * 0.12) idx[y * W + x] = 25; }
+      // tower
+      for (let y = TT; y <= TB; y++) {
+        const hw = Math.round(2.5 + (y - TT) / (TB - TT) * 1.8), red = Math.floor((y - TT) / 5) % 2 === 0;
+        for (let x = CX - hw; x <= CX + hw; x++) { const sh = x > CX + hw * 0.25; idx[y * W + x] = red ? (sh ? 17 : 16) : (sh ? 15 : 14); }
+      }
+      for (let y = TB - 4; y < TB; y++) { idx[y * W + CX - 1] = 20; idx[y * W + CX] = 20; }
+      for (let x = CX - 5; x <= CX + 5; x++) idx[(TT - 1) * W + x] = 20;
+      for (let x = CX - 5; x <= CX + 5; x += 2) idx[(TT - 2) * W + x] = 20;
+      for (let y = 34; y <= 39; y++) for (let x = CX - 3; x <= CX + 3; x++) idx[y * W + x] = x === CX - 3 || x === CX + 3 || y === 34 ? 20 : 18;
+      [[33, 4], [32, 3], [31, 2], [30, 1]].forEach(([y, w]) => { for (let x = CX - w; x <= CX + w; x++) idx[y * W + x] = 16; });
+      idx[29 * W + CX] = 20;
+      // beam
+      let al, len, I, flash;
+      if (aim) { al = Math.atan2(aim.y - Ly, aim.x - Lx); len = 260; I = 0.9; flash = 0.15; }
+      else {
+        const th = t * 0.75, c = Math.cos(th), s = Math.sin(th);
+        al = c >= 0 ? 0.035 : Math.PI - 0.035; len = 18 + 215 * Math.abs(c);
+        I = 0.5 + 0.55 * Math.sqrt(Math.abs(c)); flash = Math.pow(Math.max(0, s), 10);
+      }
+      const ca = Math.cos(al), sa = Math.sin(al);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const vx = x - Lx, vy = y - Ly, along = vx * ca + vy * sa;
+        if (along < 1.5 || along > len) continue;
+        const perp = Math.abs(-vx * sa + vy * ca), hw = 1.3 + along * 0.075;
+        if (perp > hw) continue;
+        const e = perp / hw, k = I * (1 - e * e) * (1 - Math.pow(along / len, 1.6)), b = bay(x, y), i = y * W + x;
+        let c = idx[i];
+        if (k > b * 0.8 + 0.04) { c = LIT[c]; if (k > 0.45 + b * 0.35) c = LIT[c]; }
+        idx[i] = c;
+      }
+      const hr = 2.5 + flash * 10;
+      for (let y = Math.floor(Ly - hr); y <= Math.ceil(Ly + hr); y++) for (let x = Math.floor(Lx - hr); x <= Math.ceil(Lx + hr); x++) {
+        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        const d = Math.hypot(x - Lx, y - Ly) / hr; if (d > 1) continue;
+        const i = y * W + x; let c = LIT[idx[i]]; if (d < 0.5 && bay(x, y) < 0.7) c = LIT[c]; idx[i] = c;
+      }
+      for (let i = 0; i < W * H; i++) buf[i] = PR[idx[i]];
+      S.flush();
+    }
+    buildText();
+    const ready = document.fonts.load('8px Silkscreen').then(buildText, () => {});
+    return {
+      W, H, T0, render, ready, reset() { aim = null; },
+      point(x, y) { aim = { x, y }; }, leave() { aim = null; },
+    };
+  }
+
+  // ---------- stage plumbing: sizing, live/static, visibility ----------
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stages = [];
+  function addStage(id, factory) {
+    const el = document.getElementById(id), canvas = el.querySelector('canvas');
+    const scene = factory(canvas, el);
+    const section = el.closest('.study'), label = el.querySelector('.state');
+    const st = { el, scene, live: false, visible: true, start: 0, last: 0, label, buttons: section.querySelectorAll('.seg button') };
+    st.buttons.forEach(b => b.addEventListener('click', () => setLive(st, b.dataset.mode === 'live')));
+    const pos = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * scene.W, (e.clientY - r.top) / r.height * scene.H]; };
+    el.addEventListener('pointermove', e => { if (st.live) scene.point(...pos(e)); });
+    el.addEventListener('pointerdown', e => { if (st.live) scene.point(...pos(e)); });
+    el.addEventListener('pointerleave', () => scene.leave());
+    new IntersectionObserver(es => es.forEach(en => (st.visible = en.isIntersecting))).observe(el);
+    stages.push(st);
+    return st;
+  }
+  function fit() {
+    stages.forEach(st => {
+      const cw = st.el.parentElement.clientWidth, s = Math.floor(cw / st.scene.W);
+      const w = s >= 2 ? s * st.scene.W : cw;
+      st.el.style.width = w + 'px'; st.el.style.height = Math.round(w * st.scene.H / st.scene.W) + 'px';
+      if (st.scene.relayout) st.scene.relayout();
+    });
+  }
+  function setLive(st, live) {
+    st.live = live; st.scene.reset(); st.start = performance.now(); st.last = 0;
+    st.scene.render(st.scene.T0);
+    st.buttons.forEach(b => b.setAttribute('aria-pressed', String((b.dataset.mode === 'live') === live)));
+    st.label.textContent = live ? '' : 'STILL IMAGE';
+  }
+  function tick(now) {
+    for (const st of stages) {
+      if (!st.live || !st.visible || now - st.last < 33) continue;
+      st.last = now;
+      st.scene.render(st.scene.T0 + (now - st.start) / 1000);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  addStage('stage-swell', c => makeSwell(c));
+  const boat = addStage('stage-boat', (c, el) => makeBoat(c, el, el.querySelector('.flow')));
+  const light = addStage('stage-light', (c, el) => makeLight(c, el, el.querySelector('.hot')));
+  fit();
+  new ResizeObserver(fit).observe(document.querySelector('.wrap'));
+
+  function boot(delay) {
+    stages.forEach(st => setLive(st, false));        // what loads first: the still frame
+    if (reduce) return;
+    setTimeout(() => stages.forEach(st => setLive(st, true)), delay);
+  }
+  boot(900);
+  boat.scene.loadPretext(() => { boat.scene.relayout(); if (!boat.live) boat.scene.render(boat.scene.T0); });
+  light.scene.ready.then(() => { if (!light.live) light.scene.render(light.scene.T0); });
+  document.getElementById('replay').addEventListener('click', () => boot(1400));
+  requestAnimationFrame(tick);
+})();
+</script>

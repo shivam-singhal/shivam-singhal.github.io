@@ -1,103 +1,107 @@
 ---
 ---
 
-:root {
-    /* Default theme */
-    --link-color: #2F4F4F;
-    --hover-color: #7A8F7F;
-    --bg-color: #F5F7F6;
+/*
+ * The homepage is one full-page scene (assets/scenes/scenes.js) with the text
+ * in the top-left of the sky and a weather slider along the bottom. The time
+ * of day follows the visitor's clock; by day (html.day) the text turns dark.
+ *
+ * The site's original Sage/Navy palette and the retired homepage paintings are
+ * recorded in _archive/paintings.md.
+ */
 
-    /* Sage/Navy */
-    --theme-1-link: #2F4F4F;
-    --theme-1-hover: #7A8F7F;
-    --theme-1-bg: #F5F7F6;
-
-    /* Teal/Ocean 
-    --theme-2-link: #2A7F7F;
-    --theme-2-hover: #5B88A5;
-     --theme-2-bg: #F7FAFA; */
-
-    /* Forest Green */
-    --theme-2-link: #3B7A5B;
-    --theme-2-hover: #75956C;
-    --theme-2-bg: #F8FAF8;
-
-    /* Olive Green
-    --theme-4-link: #4A6741;
-    --theme-4-hover: #8B9A7D;
-    --theme-4-bg: #F9FAF7;
-
-    /* Warm Honey
-    --theme-5-link: #996B2F;
-    --theme-5-hover: #D4A76A;
-    --theme-5-bg: #FAF9F6;
-
-    /* Golden Ochre
-    --theme-6-link: #8B7355;
-    --theme-6-hover: #C4A484;
-    --theme-6-bg: #FAF8F4;
-
-    /* Mustard
-    --theme-7-link: #8B7E4B;
-    --theme-7-hover: #BDB76B;
-    --theme-7-bg: #FAF9F5; */
-
-    /* Original Red/Yellow */
-    --theme-3-link: #C15B78;
-    --theme-3-hover: #F4A460;
-    --theme-3-bg: #FAF9F7;
-}
-
+html, body { height: 100%; }
 body {
-    font-family: "Times New Roman", Times, serif;
-    font-size: 16px;
-    line-height: 1.0;
-    max-width: 550px;
-    margin: 100px auto 40px auto;
-    padding: 0 40px;
-    color: #000;
-    background-color: var(--bg-color);
-}
-
-h1 {
-    font-size: 20px;
-    font-weight: bold;
-    margin-bottom: 20px;
-}
-
-a {
-    color: var(--link-color);
-    text-decoration: underline;
-}
-
-/* This keeps links black even after visiting */
-a:visited {
-    color: var(--link-color);
-    text-decoration: underline;
-}
-
-/* Optional: This keeps links black when hovering */
-a:hover {
-    color: var(--hover-color);
-}
-
-ul {
-    padding-left: 20px;
     margin: 0;
+    overflow: hidden;
+    font-family: "Times New Roman", Times, serif;
+    font-size: 17px;
+    line-height: 1.35;
+    color: #e6edef;
+    background: #0b1124;
 }
 
-li {
-    margin: 4px 0;
+/* ---- the scene ---- */
+.scene-wrap { position: fixed; inset: 0; }
+.scene { position: relative; width: 100%; height: 100%; overflow: hidden; background: #0b1124; touch-action: pan-y; }
+.scene-still { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.scene-inner { position: absolute; left: 0; top: 0; }
+.scene-pixels { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+
+/* ---- the text ---- */
+.intro,
+.sea-controls {
+    position: fixed;
+    z-index: 2;
+    text-shadow: 0 1px 0 rgba(4, 7, 14, .8), 0 0 8px rgba(4, 7, 14, .6);
+}
+.intro {
+    top: max(32px, env(safe-area-inset-top, 0px));
+    left: max(32px, env(safe-area-inset-left, 0px));
+    right: max(32px, env(safe-area-inset-right, 0px));
+    max-width: 34em;
+    pointer-events: none; /* let the cursor reach the scene, except on links */
+}
+/* a soft glow behind the words, dark by night and light by day, so passing
+   clouds can't make them hard to read */
+.intro::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -48px -72px -40px -48px;
+    background: radial-gradient(closest-side, rgba(4, 7, 14, .65), rgba(4, 7, 14, .38) 60%, rgba(4, 7, 14, 0));
+    pointer-events: none;
+}
+html.day .intro::before { background: radial-gradient(closest-side, rgba(240, 246, 249, .6), rgba(240, 246, 249, .32) 60%, rgba(240, 246, 249, 0)); }
+.intro p { margin: 0 0 10px; }
+.intro a, .intro a:visited { color: #fff; pointer-events: auto; }
+
+/* by day the sky is bright, so the words turn dark */
+html.day .intro { color: #0e1a22; text-shadow: 0 0 6px rgba(255, 255, 255, .55); }
+html.day .intro a, html.day .intro a:visited { color: #08131a; }
+
+a { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { opacity: .8; }
+.intro a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 1px; }
+
+/* ---- the weather slider ---- */
+.sea-controls {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 40px;
+    padding: 44px max(32px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(32px, env(safe-area-inset-left, 0px));
+    font-size: 15px;
+    /* a soft fade so the controls stay readable over bright surf */
+    background: linear-gradient(to top, rgba(4, 7, 14, .62), rgba(4, 7, 14, .35) 55%, rgba(4, 7, 14, 0));
+    pointer-events: none;
+}
+.sea-controls .ctl { display: flex; align-items: center; gap: 12px; pointer-events: auto; }
+.sea-controls .name { color: #c3d1d4; }
+.sea-controls output { min-width: 4.5em; color: #fff; }
+.sea-controls input[type="range"] {
+    width: 160px;
+    height: 24px; /* a comfortable target */
+    margin: 0;
+    accent-color: #e6edef;
+    cursor: pointer;
+}
+.sea-controls input[type="range"]:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 2px; }
+
+@media (max-width: 600px) {
+    .intro { top: max(24px, env(safe-area-inset-top, 0px)); left: 20px; right: 20px; font-size: 16px; }
+    .sea-controls { gap: 4px 24px; padding-left: 20px; padding-right: 20px; font-size: 14px; }
+    .sea-controls input[type="range"] { width: 130px; }
 }
 
-p {
-    margin: 16px 0;
-}
-
-img.theme-image {
-    max-width: 100% !important;
-    display: block !important;
-    margin: 40px auto !important; /* Top/bottom margin of 40px, auto for left/right centers it */
-    height: auto !important;      /* Maintains aspect ratio */
-    max-height: 400px !important; /* Optional: limits maximum height */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
 }

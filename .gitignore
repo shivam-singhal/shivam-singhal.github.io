@@ -6,7 +6,7 @@ _site/
 
 # Ruby environment
 .bundle/
-vendor/
+/vendor/
 
 # macOS system files
 .DS_Store
