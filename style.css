@@ -3,8 +3,8 @@
 
 /*
  * The homepage is one full-page scene (assets/scenes/scenes.js) with the text
- * flowing over it and two sliders along the bottom. Without JavaScript the
- * scene's still image fills the page and the text sits top-left.
+ * in the top-left of the sky and a weather slider along the bottom. The time
+ * of day follows the visitor's clock; by day (html.day) the text turns dark.
  *
  * The site's original Sage/Navy palette and the retired homepage paintings are
  * recorded in _archive/paintings.md.
@@ -28,7 +28,7 @@ body {
 .scene-inner { position: absolute; left: 0; top: 0; }
 .scene-pixels { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 
-/* ---- text: the plain copy (shown until the scene lays the words out itself) ---- */
+/* ---- the text ---- */
 .intro,
 .sea-controls {
     position: fixed;
@@ -45,25 +45,15 @@ body {
 .intro p { margin: 0 0 10px; }
 .intro a, .intro a:visited { color: #fff; pointer-events: auto; }
 
-/* ---- text: the words flowing around the sail ---- */
-.scene-flow { position: absolute; inset: 0; pointer-events: none; }
-.scene-flow .ln {
-    position: absolute;
-    white-space: pre;
-    color: #e9eff1;
-    text-shadow: 0 1px 0 rgba(5, 9, 18, .75), 0 0 6px rgba(5, 9, 18, .5);
-}
-.scene-flow .it { font-style: italic; }
-.scene-flow a, .scene-flow a:visited { pointer-events: auto; color: #fff; }
 /* by day the sky is bright, so the words turn dark */
-.scene-flow.day .ln { color: #0e1a22; text-shadow: 0 0 6px rgba(255, 255, 255, .55); }
-.scene-flow.day a, .scene-flow.day a:visited { color: #08131a; }
+html.day .intro { color: #0e1a22; text-shadow: 0 0 6px rgba(255, 255, 255, .55); }
+html.day .intro a, html.day .intro a:visited { color: #08131a; }
 
 a { text-decoration-thickness: 1px; text-underline-offset: 3px; }
 a:hover { opacity: .8; }
-.intro a:focus-visible, .scene-flow a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 1px; }
+.intro a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 1px; }
 
-/* ---- the sliders ---- */
+/* ---- the weather slider ---- */
 .sea-controls {
     left: 0;
     right: 0;

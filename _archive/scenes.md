@@ -35,3 +35,12 @@ and edge direction.
 
 The Silkscreen font (SIL Open Font License) was self-hosted in `assets/fonts/`
 for the lighthouse and removed with it.
+
+## Later removals
+
+- **Text flowing around the sail.** The words used to part around the boat's
+  sail on each crest, laid out live with Pretext (Cheng Lou's text layout
+  library, MIT, vendored in `assets/vendor/pretext/`). It was distracting, so
+  the text now sits still in the top-left of the sky. Restore from `952a491`.
+- **The time-of-day slider** (night, twilight, day). The scene now follows the
+  visitor's clock instead. Also in `952a491`.

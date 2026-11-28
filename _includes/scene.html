@@ -1,11 +1,22 @@
 <!--
-  Homepage art: a little boat at sea, set by two sliders (weather and time of
-  day). The still image shows at once; assets/scenes/scenes.js draws the live
-  scene and fades it in. Without JavaScript the still and the text remain.
+  Homepage art: a little boat at sea. A slider sets the weather; the time of
+  day follows the visitor's clock. The still image for the current time of day
+  shows at once; assets/scenes/scenes.js draws the live scene and fades it in.
+  Without JavaScript the twilight still and the text remain.
 -->
 <div class="scene-wrap">
   <div class="scene" id="scene" role="img" aria-label="A small sailboat riding a long swell at sea.">
-    <img class="scene-still" src="/assets/scenes/boat.png" width="240" height="150" alt="">
+    <img class="scene-still" src="/assets/scenes/boat-twilight.png" width="240" height="150" alt="">
   </div>
 </div>
+<script>
+  // Before the first paint: the still for this time of day, and dark text by day.
+  // Same hours as timeFromClock() in scenes.js.
+  (function () {
+    var d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+    var t = h >= 7 && h < 17.5 ? 'day' : (h >= 5.5 && h < 7) || (h >= 17.5 && h < 19.5) ? 'twilight' : 'night';
+    document.querySelector('#scene .scene-still').src = '/assets/scenes/boat-' + t + '.png';
+    if (t === 'day') document.documentElement.classList.add('day');
+  })();
+</script>
 <script src="/assets/scenes/scenes.js" defer></script>

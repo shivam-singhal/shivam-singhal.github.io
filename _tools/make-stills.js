@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /*
- * Regenerates assets/scenes/boat.png: the homepage scene at its default
- * weather and time, shown before the scene script loads (and to visitors
- * without JavaScript). Run it after changing assets/scenes/scenes.js.
+ * Regenerates assets/scenes/boat-{night,twilight,day}.png: the homepage scene
+ * at its default weather for each time of day, shown before the scene script
+ * loads (the twilight one also to visitors without JavaScript). Run it after
+ * changing assets/scenes/scenes.js.
  *
  *   bundle exec jekyll build        # builds the site into _site/
  *   node _tools/make-stills.js      # needs Playwright: npm i -g playwright
@@ -34,10 +35,12 @@ server.listen(0, async () => {
     page.on('pageerror', e => console.error('page error:', e.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.waitForFunction(() => window.__seaStill);
-    const data = await page.evaluate(() => window.__seaStill());
-    const out = path.join(repo, 'assets/scenes/boat.png');
-    fs.writeFileSync(out, Buffer.from(data.split(',')[1], 'base64'));
-    console.log(`wrote ${path.relative(repo, out)} (${(fs.statSync(out).size / 1024).toFixed(1)} KB)`);
+    for (const [name, time] of [['night', 0], ['twilight', 0.5], ['day', 1]]) {
+      const data = await page.evaluate(t => window.__seaStill(t), time);
+      const out = path.join(repo, `assets/scenes/boat-${name}.png`);
+      fs.writeFileSync(out, Buffer.from(data.split(',')[1], 'base64'));
+      console.log(`wrote ${path.relative(repo, out)} (${(fs.statSync(out).size / 1024).toFixed(1)} KB)`);
+    }
   } finally {
     await browser.close();
     server.close();

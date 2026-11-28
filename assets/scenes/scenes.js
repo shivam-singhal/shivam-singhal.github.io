@@ -1,22 +1,21 @@
 /*
  * Homepage art: a little boat at sea, drawn in pixels, filling the page.
  *
- * Two sliders set the scene. Weather runs from calm to storm: waves grow and
- * sharpen, clouds gather and race, crests break, gulls come out in the wind,
- * then rain, spray and lightning. Time of day steps between night, twilight
- * and day: moon, sunset glow or sun, and the palette, the boat's lantern and the
- * text color follow. Everything eases toward the slider, so nothing jumps.
+ * A slider sets the weather, from calm to storm: waves grow and sharpen,
+ * clouds gather and race, crests break, gulls come out in the wind, then rain,
+ * spray and lightning. The time of day comes from the visitor's clock: night,
+ * twilight or day, with moon, sunset glow or sun, and the palette, the boat's
+ * lantern and the text color follow. Everything eases, so nothing jumps.
  *
- * The homepage text flows around the sail, laid out live with Pretext
- * (assets/vendor/pretext). Pointing at the words, or focusing a link in them,
- * holds them still and the boat steers out of the way.
+ * The homepage text sits still in the top-left of the sky; the boat sails
+ * below it and never touches it. Pointing at the scene steers the boat.
  *
- * The page HTML shows a still image (boat.png) until this script draws the
- * first frame, then the live scene fades in over it. Without JavaScript the
- * still and the text remain. With "reduce motion" on, the scene is drawn once
- * per change instead of animated.
+ * The page HTML shows a still image for the current time of day until this
+ * script draws the first frame, then the live scene fades in over it. Without
+ * JavaScript the still and the text remain. With "reduce motion" on, the scene
+ * is drawn once per change instead of animated.
  *
- * Regenerate the still after changing the scene: see _tools/make-stills.js.
+ * Regenerate the stills after changing the scene: see _tools/make-stills.js.
  * Retired scenes (night swell, lighthouse, tempest, character mode) are listed
  * in _archive/scenes.md.
  */
@@ -50,7 +49,6 @@
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   }
   const fbm = (x, y) => vnoise(x, y, 7) * 0.5 + vnoise(x * 2.03, y * 2.03, 8) * 0.25 + vnoise(x * 4.1, y * 4.1, 9) * 0.15 + vnoise(x * 8.3, y * 8.3, 10) * 0.1;
-  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const store = (k, v) => { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); } catch (e) { v = null; } return v; };
 
   // ---------- palettes: night / twilight / day, each calm and stormy ----------
@@ -120,41 +118,23 @@
     WIN: '#ffcf6a', WINOFF: '#3e2c22', LAMP: '#fff1c4', WARM: '#c99a50', WARM2: '#7f6a4c',
   }).map(([k, v]) => [k, u32(hex3(v))]));
 
-  // ---------- the homepage text, read from the page so index.md stays the one source ----------
-  const intro = document.querySelector('.intro');
-  const PARAS = intro ? [...intro.querySelectorAll('p')].map(p => {
-    const text = p.textContent.replace(/\s+/g, ' ').trim(), em = p.querySelector('em');
-    return { text, italic: !!em && em.textContent.trim() === text, links: [...p.querySelectorAll('a')].map(a => ({ word: a.textContent.trim(), href: a.getAttribute('href') })) };
-  }).filter(p => p.text) : [];
-  function linkify(p, text) {
-    let out = esc(text);
-    for (const l of p.links) out = out.replace(new RegExp('(^|[^\\w>])(' + l.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\w<])'), (m, pre, w) => `${pre}<a href="${esc(l.href)}">${w}</a>`);
-    return out;
-  }
-  // Once the scene shows the words itself, the plain copy is hidden from view and
-  // from screen readers (the scene's words are real text), and its links leave
-  // the tab order so nothing is focusable but invisible.
-  function showIntro(v) {
-    if (!intro) return;
-    intro.classList.toggle('sr-only', !v);
-    if (v) intro.removeAttribute('aria-hidden'); else intro.setAttribute('aria-hidden', 'true');
-    intro.querySelectorAll('a').forEach(a => (v ? a.removeAttribute('tabindex') : a.setAttribute('tabindex', '-1')));
-  }
-
   // ---------- stage ----------
   const still = root.querySelector('.scene-still');
   const inner = document.createElement('div'); inner.className = 'scene-inner';
   const pix = document.createElement('canvas'); pix.className = 'scene-pixels';
-  const flow = document.createElement('div'); flow.className = 'scene-flow';
-  inner.append(pix, flow);
+  inner.append(pix);
   root.append(inner);
   const pctx = pix.getContext('2d');
   let image, buf;
 
   // ---------- the scene ----------
-  const DEFAULTS = { weather: 0.35, time: 0.5 };
-  let weatherTarget = clamp(parseFloat(store('seaWeather')), 0, 1); if (isNaN(weatherTarget)) weatherTarget = DEFAULTS.weather;
-  let timeTarget = [0, 0.5, 1].includes(parseFloat(store('seaTime'))) ? parseFloat(store('seaTime')) : DEFAULTS.time;
+  const DEFAULT_WEATHER = 0.35;
+  // Night, twilight or day from the visitor's own clock. Browsers don't know
+  // where the visitor is, so these are fixed hours, not real sunrise and sunset.
+  // (The same hours pick the still image in _includes/scene.html.)
+  const timeFromClock = (d = new Date()) => { const h = d.getHours() + d.getMinutes() / 60; return h >= 7 && h < 17.5 ? 1 : (h >= 5.5 && h < 7) || (h >= 17.5 && h < 19.5) ? 0.5 : 0; };
+  let weatherTarget = clamp(parseFloat(store('seaWeather')), 0, 1); if (isNaN(weatherTarget)) weatherTarget = DEFAULT_WEATHER;
+  let timeTarget = timeFromClock();
   let weather = weatherTarget, time = timeTarget;
 
   function makeSea() {
@@ -166,14 +146,12 @@
     const BX = Math.round(W * 0.49), DRIFT = W * (portrait ? 0.18 : 0.26);
     const r = mulberry32(5);
     const stars = Array.from({ length: Math.round(60 * (W * H) / 36000) }, () => ({ x: (r() * W) | 0, y: (r() * HZ * 0.85) | 0, p: r() * 6.283, s: 0.5 + r() * 1.8, b: r() }));
-    const gulls = Array.from({ length: 5 }, (_, i) => { const q = mulberry32(300 + i); return { cx: W * (0.1 + q() * 0.8), cy: HZ * (0.25 + q() * 0.55), ax: 8 + q() * 18, ay: 2 + q() * 4, w: 0.25 + q() * 0.3, p: q() * 6.283 }; });
-    const MOONX = Math.round(W * 0.8), MOONY = Math.round(Math.min(H * 0.14, HZ * 0.3));
-    const ext0 = new Int16Array(H), ext1 = new Int16Array(H); // the boat's left/right edge on each pixel row
+    const gulls = Array.from({ length: 5 }, (_, i) => { const q = mulberry32(300 + i); return { cx: W * (0.1 + q() * 0.8), cy: HZ * (0.5 + q() * 0.35), ax: 8 + q() * 18, ay: 2 + q() * 4, w: 0.25 + q() * 0.3, p: q() * 6.283 }; });
+    const MOONX = Math.round(W * 0.8), MOONY = Math.round(portrait ? HZ * 0.45 : Math.min(H * 0.14, HZ * 0.3)); // on tall screens, below the text
     let pal = null, palW = -1, palT = -1;
-    let bx, tx, hold = false, holdFocus = false, spray = [], lastT = 0;
+    let bx, tx, spray = [], lastT = 0;
     let ph1, ph2, ph3, phN;                               // wave phases, advanced by each wave's current speed
     let bolt = null, nextBolt = 4;
-    let col = { l: 0, r: 0 }, textRect = null;
     // waves for the current weather
     const waves = w => ({
       A1: lerp(7, 15, w) * AMP, A2: lerp(2.5, 5, w) * AMP, A3: lerp(0.8, 2, w) * AMP, ST: lerp(0, 0.35, w),
@@ -219,17 +197,12 @@
       const sunA = sunT * (1 - cloud); // the sun brightens the sky around it when clear
       const gullA = clamp(1 - Math.abs(w - 0.55) / 0.4, 0, 1) * smooth(0.2, 0.45, tm);
       // lightning, only in a real storm, and more often the stormier it gets
-      if (w > 0.75 && t >= nextBolt) { bolt = { t, x: hash(Math.floor(t), 1, 52) > 0.5 ? 0.72 + hash(Math.floor(t), 2, 52) * 0.22 : 0.06 + hash(Math.floor(t), 2, 52) * 0.2, seed: Math.floor(t * 7) }; nextBolt = t + lerp(14, 6, (w - 0.75) / 0.25) + hash(Math.floor(t), 3, 52) * 4; }
+      if (w > 0.75 && t >= nextBolt) { bolt = { t, x: 0.7 + hash(Math.floor(t), 2, 52) * 0.25, seed: Math.floor(t * 7) }; nextBolt = t + lerp(14, 6, (w - 0.75) / 0.25) + hash(Math.floor(t), 3, 52) * 4; }
       if (w <= 0.75 && nextBolt < t + 3) nextBolt = t + 3;
       const fl = flash(t);
 
-      // where the boat heads: toward the pointer, or a slow drift; out of the text's way while it's being read
-      let target = tx != null ? tx : BX + DRIFT * Math.sin(t * 0.16);
-      if ((hold || holdFocus) && textRect) {
-        const l = col.l / S - 16, rr = col.r / S + 16;
-        if (bx > l - 12 && bx < rr + 12) { const away = bx - l < rr - bx ? l - 12 : rr + 12; target = away >= 24 && away <= W - 24 ? away : bx; }
-      }
-      bx += (target - bx) * 0.015;
+      // where the boat heads: toward the pointer, or a slow drift
+      bx += ((tx != null ? tx : BX + DRIFT * Math.sin(t * 0.16)) - bx) * 0.015;
 
       // sky: a clear gradient blending into racing storm cloud as the weather turns
       const gx0 = W * 0.82, gy0 = HZ * 0.9, gr = Math.max(W * 0.45, HZ * 1.1), cs = lerp(0.03, 0.14, w);
@@ -259,7 +232,7 @@
       };
       disc(moonT, 6, FIXED.MOON, FIXED.MOONS);
       disc(sunT, 7, FIXED.SUN, 0);
-      if (fl > 0 && t - bolt.t < 0.22) { // the bolt, kept to the sides, away from the text
+      if (fl > 0 && t - bolt.t < 0.22) { // the bolt, kept to the right, away from the text
         let x = Math.round(W * bolt.x);
         for (let y = Math.round(HZ * 0.1); y < HZ; y++) {
           if (y % 2 === 0) x += Math.round((hash(bolt.seed, y, 53) - 0.5) * 4);
@@ -282,14 +255,13 @@
         buf[y * W + x] = c;
       }
       // the boat, sampled through an inverse rotation so a tilted sprite has no holes
-      ext0.fill(9999); ext1.fill(-1);
       const by = surf(bx) + 0.5;
       const ang = Math.atan((surf(bx + 6) - surf(bx - 6)) / 12) * 0.9, ca = Math.cos(ang), sa = Math.sin(ang);
       for (let sy = Math.max(0, Math.floor(by - 42)); sy <= Math.min(H - 1, Math.ceil(by + 5)); sy++) {
         for (let sx = Math.max(0, Math.floor(bx - 30)); sx <= Math.min(W - 1, Math.ceil(bx + 30)); sx++) {
           const dx = sx - bx, dy = sy - by;
           const c = sprite(Math.round(dx * ca + dy * sa), Math.round(-dx * sa + dy * ca), lights);
-          if (c) { buf[sy * W + sx] = c; if (sx < ext0[sy]) ext0[sy] = sx; if (sx > ext1[sy]) ext1[sy] = sx; }
+          if (c) buf[sy * W + sx] = c;
         }
       }
       // the swell in front, over the hull's lower edge; crests break as the weather builds
@@ -341,75 +313,13 @@
           for (let k = 0; k < 3; k++) { const px = Math.round(x - k * slant), py = Math.round(y - k); if (px >= 0 && px < W && py >= 0 && py < H) buf[py * W + px] = pal.rain; }
         }
       }
-      flow.classList.toggle('day', tm > 0.75); // dark words on a bright sky
-      layoutText();
+      document.documentElement.classList.toggle('day', tm > 0.75); // dark words on a bright sky
     }
 
-    // ---- text that flows around the sail, laid out with Pretext ----
-    let PT = null, loading = null, prepCache = {}, lastKey = '', textH = 0;
-    const FONT = '"Times New Roman", Times, serif';
-    function prepFor(px) {
-      if (!prepCache[px]) prepCache[px] = PARAS.map(p => PT.prepareWithSegments(p.text, `${p.italic ? 'italic ' : ''}${px}px ${FONT}`));
-      return prepCache[px];
-    }
-    function layoutText(force) {
-      if (!PT) return;
-      if ((hold || holdFocus) && lastKey && !force) return; // keep the words still while they're being pointed at or focused
-      const sw = W * S, sh = H * S;
-      const vw = Math.min(sw, wrap.clientWidth || sw);   // the visible width (a few pixels may be cropped)
-      const small = vw < 520, px = small ? 15 : 17, lh = Math.round(px * 1.45), gap = Math.round(lh * 0.4);
-      const colW = small ? vw - 2 * Math.max(16, Math.round(vw * 0.07)) : Math.min(400, vw * 0.6);
-      const L = Math.round((sw - colW) / 2), R = L + colW, pad = Math.round(px * 0.8);
-      // Sit the text just above where the sail reaches on a crest, so the sail
-      // pushes into its last lines each time the boat rides up.
-      const crestTop = (BASE - wv.A1 * (1 + wv.ST) - wv.A2 - wv.A3 - 35) * S;
-      if (!textH) textH = lh * 4.5;
-      let y = Math.round(clamp(crestTop + lh * 2.8 - textH, sh * 0.07, sh * 0.6));
-      const y0 = y, prep = prepFor(px), out = [];
-      let pi = 0, cur, guard = 0;
-      while (pi < PARAS.length && guard++ < 80) {
-        const r0 = Math.max(0, Math.floor(y / S)), r1 = Math.min(H - 1, Math.floor((y + lh) / S));
-        let o0 = 9999, o1 = -1;
-        for (let rr = r0; rr <= r1; rr++) if (ext1[rr] >= 0) { if (ext0[rr] < o0) o0 = ext0[rr]; if (ext1[rr] > o1) o1 = ext1[rr]; }
-        let segs = [[L, R]];
-        if (o1 >= 0) { const a = o0 * S - pad, b = (o1 + 1) * S + pad; segs = []; if (a - L >= 48) segs.push([L, a]); if (R - b >= 48) segs.push([b, R]); }
-        let placed = 0, ended = false;
-        for (const [s0, s1] of segs) {
-          const line = PT.layoutNextLine(prep[pi], s1 - s0, cur);
-          if (!line) { ended = true; break; }
-          out.push({ x: Math.round(s0), y, w: line.width, text: line.text, pi });
-          cur = line.end; placed++;
-        }
-        if (ended) { pi++; cur = undefined; y += gap; if (!placed) continue; }
-        y += lh;
-      }
-      if (!out.length) return;
-      textH = 0.8 * textH + 0.2 * (y - y0); // smoothed, so the block doesn't jump as lines rewrap
-      col = { l: L, r: R };
-      textRect = { l: Math.min(...out.map(o => o.x)), r: Math.max(...out.map(o => o.x + o.w)), t: y0, b: y };
-      const key = px + '|' + out.map(o => o.x + ',' + o.y + ',' + o.text).join('|');
-      if (key === lastKey) return;
-      lastKey = key;
-      flow.innerHTML = out.map(o => {
-        const p = PARAS[o.pi];
-        return `<span class="ln${p.italic ? ' it' : ''}" style="left:${o.x}px;top:${o.y}px;font-size:${px}px;line-height:${lh}px">${linkify(p, o.text)}</span>`;
-      }).join('');
-    }
-    flow.addEventListener('focusin', () => { holdFocus = true; });
-    flow.addEventListener('focusout', () => { holdFocus = false; });
     return {
       render, reset,
-      point(x, y) { // pointing at the words holds them still; pointing anywhere else steers the boat
-        const px = x * S, py = y * S;
-        hold = !!textRect && px > textRect.l - 24 && px < textRect.r + 24 && py > textRect.t - 16 && py < textRect.b + 16;
-        if (!hold) tx = clamp(x, 24, W - 24);
-      },
-      leave() { tx = null; hold = false; },
-      relayout() { lastKey = ''; textH = 0; layoutText(true); },
-      loadText() { // until Pretext is ready (or if it fails) the plain text stays on the page
-        loading = loading || import('/assets/vendor/pretext/layout.js').then(m => { PT = m; }, e => { console.warn('Pretext did not load; the text stays as it is.', e); });
-        return loading.then(() => { if (PT) { showIntro(false); lastKey = ''; layoutText(true); } });
-      },
+      point(x) { tx = clamp(x, 24, W - 24); }, // the boat drifts toward the pointer
+      leave() { tx = null; },
     };
   }
 
@@ -428,8 +338,7 @@
       W = w; H = h; pix.width = W; pix.height = H;
       image = pctx.createImageData(W, H); buf = new Uint32Array(image.data.buffer);
       sea = makeSea();
-      sea.loadText();
-    } else sea.relayout();
+    }
     draw(tNow);
   }
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -438,11 +347,11 @@
   function tick(now) {
     requestAnimationFrame(tick);
     const dt = Math.min(0.1, (now - (tick.prev || now)) / 1000); tick.prev = now;
-    // ease toward the sliders (also while hidden, so the scene is settled when seen again)
+    // ease toward the slider and the clock (also while hidden, so the scene is settled when seen again)
     weather += (weatherTarget - weather) * Math.min(1, dt * 2.5);
     time += (timeTarget - time) * Math.min(1, dt * 1.6);
     if (!visible || document.hidden) return;
-    if (reduce) { // no animation: redraw only while the sliders are settling
+    if (reduce) { // no animation: redraw only while the weather or time is settling
       if (Math.abs(weather - weatherTarget) > 0.002 || Math.abs(time - timeTarget) > 0.002 || tick.dirty) { tick.dirty = false; draw(tNow); }
       return;
     }
@@ -453,29 +362,26 @@
 
   // the controls
   const WEATHER_WORDS = ['calm', 'breezy', 'rough', 'squally', 'stormy'];
-  const TIME_WORDS = { 0: 'night', 0.5: 'twilight', 1: 'day' };
   const weatherWord = v => WEATHER_WORDS[Math.min(4, Math.floor(v * 5))];
   const nav = document.createElement('div');
-  nav.className = 'sea-controls'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', 'Weather and time of day');
-  nav.innerHTML =
-    `<label class="ctl"><span class="name">weather</span><input type="range" id="sea-weather" min="0" max="100" step="1"><output for="sea-weather"></output></label>` +
-    `<label class="ctl"><span class="name">time</span><input type="range" id="sea-time" min="0" max="2" step="1"><output for="sea-time"></output></label>`;
+  nav.className = 'sea-controls';
+  nav.innerHTML = `<label class="ctl"><span class="name">weather</span><input type="range" id="sea-weather" min="0" max="100" step="1"><output for="sea-weather"></output></label>`;
   wrap.after(nav);
-  const wIn = nav.querySelector('#sea-weather'), tIn = nav.querySelector('#sea-time');
-  const [wOut, tOut] = nav.querySelectorAll('output');
+  const wIn = nav.querySelector('#sea-weather'), wOut = nav.querySelector('output');
   function syncControls() {
-    wIn.value = Math.round(weatherTarget * 100); tIn.value = timeTarget * 2;
-    wOut.textContent = weatherWord(weatherTarget); tOut.textContent = TIME_WORDS[timeTarget];
-    wIn.setAttribute('aria-valuetext', wOut.textContent); tIn.setAttribute('aria-valuetext', tOut.textContent);
+    wIn.value = Math.round(weatherTarget * 100);
+    wOut.textContent = weatherWord(weatherTarget);
+    wIn.setAttribute('aria-valuetext', wOut.textContent);
   }
   // with reduce motion on, slider changes apply at once instead of easing
   wIn.addEventListener('input', () => { weatherTarget = wIn.value / 100; if (reduce) weather = weatherTarget; store('seaWeather', weatherTarget); syncControls(); tick.dirty = true; });
-  tIn.addEventListener('input', () => { timeTarget = tIn.value / 2; if (reduce) time = timeTarget; store('seaTime', timeTarget); syncControls(); tick.dirty = true; });
   syncControls();
+  // follow the clock: check each minute, and crossfade when night, twilight or day changes
+  setInterval(() => { const t = timeFromClock(); if (t !== timeTarget) { timeTarget = t; if (reduce) time = t; tick.dirty = true; } }, 60000);
 
   const pos = e => { const r = inner.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
   root.addEventListener('pointermove', e => sea && sea.point(...pos(e)));
-  root.addEventListener('pointerdown', e => { if (sea && !e.target.closest('a')) sea.point(...pos(e)); });
+  root.addEventListener('pointerdown', e => sea && sea.point(...pos(e)));
   root.addEventListener('pointerleave', () => sea && sea.leave());
   if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(en => (visible = en.isIntersecting))).observe(root);
   if ('ResizeObserver' in window) new ResizeObserver(() => fit()).observe(wrap); else addEventListener('resize', fit);
@@ -487,9 +393,9 @@
   setTimeout(() => { if (still) still.hidden = true; inner.style.transition = ''; }, 450);
   requestAnimationFrame(tick);
 
-  // used by _tools/make-stills.js to save the default scene's first frame as a PNG
-  window.__seaStill = () => {
-    const keep = [weather, time]; weather = DEFAULTS.weather; time = DEFAULTS.time;
+  // used by _tools/make-stills.js to save the first frame, at the default weather, for a time of day
+  window.__seaStill = tm => {
+    const keep = [weather, time]; weather = DEFAULT_WEATHER; time = tm;
     sea.reset(); sea.render(0); pctx.putImageData(image, 0, 0);
     const url = pix.toDataURL('image/png');
     [weather, time] = keep; sea.reset(); draw(tNow);
