@@ -42,6 +42,17 @@ body {
     max-width: 34em;
     pointer-events: none; /* let the cursor reach the scene, except on links */
 }
+/* a soft glow behind the words, dark by night and light by day, so passing
+   clouds can't make them hard to read */
+.intro::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -48px -72px -40px -48px;
+    background: radial-gradient(closest-side, rgba(4, 7, 14, .65), rgba(4, 7, 14, .38) 60%, rgba(4, 7, 14, 0));
+    pointer-events: none;
+}
+html.day .intro::before { background: radial-gradient(closest-side, rgba(240, 246, 249, .6), rgba(240, 246, 249, .32) 60%, rgba(240, 246, 249, 0)); }
 .intro p { margin: 0 0 10px; }
 .intro a, .intro a:visited { color: #fff; pointer-events: auto; }
 

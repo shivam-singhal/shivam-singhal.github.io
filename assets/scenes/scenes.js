@@ -53,8 +53,9 @@
 
   // ---------- palettes: night / twilight / day, each calm and stormy ----------
   // Every color the scene uses is interpolated between these six. Skies behind
-  // the text are kept either dark (light text) or light (dark text) so the words
-  // pass 4.5:1 contrast at every slider stop.
+  // the text are kept either dark (light text) or pale (dark text), so with the
+  // soft glow behind the words (style.css) they reach 7:1 contrast in every
+  // weather and time of day.
   const P = {
     calm: [
       { // night
@@ -70,7 +71,7 @@
         foam: '#bdd5d4', crest: '#78a0a8', sail: '#e6ddc4', sails: '#b1a990', rain: '#56605d', gull: '#d9dccf',
       },
       { // day
-        sky: ['#5b9bd0', '#66a3d4', '#72abd8', '#7eb3dc', '#8bbbe0', '#99c4e4', '#a8cde8', '#b8d6ec', '#cae1f0'],
+        sky: ['#86b9e0', '#8ebfe3', '#97c5e6', '#a0cbe9', '#aad1ec', '#b5d7ee', '#c0ddf1', '#cce4f4', '#d9ebf6'],
         far: ['#2f6f93', '#3a7ca0', '#4789ac', '#5596b7', '#65a3c1'],
         sea: ['#0f3a55', '#154765', '#1c5575', '#246384', '#2e7292', '#3a82a0', '#4a92ad'],
         foam: '#eef5f4', crest: '#a9d0d8', sail: '#f4efe2', sails: '#c9c1ad', rain: '#c9d4d8', gull: '#f6f7f2',
@@ -90,7 +91,7 @@
         foam: '#c3c9bb', crest: '#6f7f74', sail: '#d6cfb8', sails: '#a49d87', rain: '#56605d', gull: '#d9dccf',
       },
       { // day (overcast, still light enough for dark text)
-        sky: ['#7f8883', '#88918c', '#929a95', '#9ca39e', '#a5aca7', '#afb5b0', '#b9beb9', '#c3c8c2', '#ced2cc'],
+        sky: ['#a2aaa5', '#aab1ad', '#b2b9b4', '#bac0bc', '#c2c8c3', '#cacfcb', '#d2d6d2', '#dadeda', '#e2e5e1'],
         far: ['#3e4b46', '#475550', '#515f59', '#5c6a63', '#68756e'],
         sea: ['#1f2b28', '#273532', '#30403b', '#3a4b45', '#45574f', '#51635a', '#5f7066'],
         foam: '#e3e6dc', crest: '#8a988f', sail: '#ece6d3', sails: '#b9b29e', rain: '#dfe4e0', gull: '#f2f3ee',
